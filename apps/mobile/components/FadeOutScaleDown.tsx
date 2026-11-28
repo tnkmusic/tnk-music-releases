@@ -1,17 +1,20 @@
-import { type Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import React, {
   type ComponentProps,
   useCallback,
   useEffect,
   useMemo,
 } from "react";
+import type { StyleProp, ViewStyle } from "react-native";
 import Animated, { useSharedValue, withSpring } from "react-native-reanimated";
 import { Pressable } from "@/components/ui/pressable";
 
 interface FadeOutScaleDownProps {
   children?: React.ReactNode;
   className?: string;
-  href?: ComponentProps<typeof Link>["href"];
+  style?: StyleProp<ViewStyle>;
+  // biome-ignore lint/suspicious/noExplicitAny: prevent Expo Router TS2590 union explosion
+  href?: any;
   onPress?: ComponentProps<typeof Pressable>["onPress"];
   onLongPress?: ComponentProps<typeof Pressable>["onLongPress"];
   defaultOpacity?: number;
@@ -30,6 +33,7 @@ const FadeOutScaleDown = React.forwardRef<
     {
       children,
       className,
+      style,
       href,
       onPress,
       onLongPress,
@@ -97,7 +101,7 @@ const FadeOutScaleDown = React.forwardRef<
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         className={className}
-        style={animatedStyle}
+        style={[style, animatedStyle]}
         disabled={disabled}
       >
         {children}

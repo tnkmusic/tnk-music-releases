@@ -1,5 +1,36 @@
 <svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M96 164C144 132 208 132 256 164C304 196 368 196 416 164" stroke="#10B981" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M96 256C144 224 208 224 256 256C304 288 368 288 416 256" stroke="#10B981" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M96 348C144 316 208 316 256 348C304 380 368 380 416 348" stroke="#10B981" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="apexGrad" x1="256" y1="76" x2="256" y2="436" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EDE9FE"/>
+      <stop offset="30%" stop-color="#A78BFA"/>
+      <stop offset="65%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#581C87"/>
+    </linearGradient>
+    <linearGradient id="flankGrad" x1="256" y1="131" x2="256" y2="381" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DDD6FE"/>
+      <stop offset="40%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#6D28D9"/>
+    </linearGradient>
+    <linearGradient id="outerGrad" x1="256" y1="186" x2="256" y2="326" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C4B5FD"/>
+      <stop offset="50%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Electric Sound Spectrum Symbol (Optimized for 64x64 & Scalable Display) -->
+  <!-- Outer Left Bar -->
+  <rect x="102" y="186" width="36" height="140" rx="18" fill="url(#outerGrad)"/>
+  <!-- Mid Left Bar -->
+  <rect x="170" y="131" width="36" height="250" rx="18" fill="url(#flankGrad)"/>
+  <!-- Center Apex Bar -->
+  <rect x="238" y="76" width="36" height="360" rx="18" fill="url(#apexGrad)"/>
+  <!-- Mid Right Bar -->
+  <rect x="306" y="131" width="36" height="250" rx="18" fill="url(#flankGrad)"/>
+  <!-- Outer Right Bar -->
+  <rect x="374" y="186" width="36" height="140" rx="18" fill="url(#outerGrad)"/>
+
+  <!-- Satellite Frequency Pulses -->
+  <circle cx="462" cy="256" r="16" fill="#EDE9FE"/>
+  <circle cx="50" cy="256" r="14" fill="#8B5CF6" opacity="0.8"/>
 </svg>

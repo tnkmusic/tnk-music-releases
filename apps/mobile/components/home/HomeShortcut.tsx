@@ -1,129 +1,84 @@
 import { LinearGradient } from "expo-linear-gradient";
-import type { Href } from "expo-router";
 import Disc3 from "lucide-react-native/dist/esm/icons/disc-3.mjs";
 import Heart from "lucide-react-native/dist/esm/icons/heart.mjs";
-import ListMusic from "lucide-react-native/dist/esm/icons/list-music.mjs";
-import Radio from "lucide-react-native/dist/esm/icons/radio.mjs";
-import User from "lucide-react-native/dist/esm/icons/user.mjs";
-import { memo, useMemo } from "react";
-import { useTranslation } from "react-i18next";
-import { Uniwind } from "uniwind";
+import { memo } from "react";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import { Box } from "@/components/ui/box";
-import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
+import { Text } from "@/components/ui/text";
+import { VStack } from "@/components/ui/vstack";
 import type { RecentPlay } from "@/stores/recentPlays";
 import { artworkUrl } from "@/utils/artwork";
 
-interface HomeShortcutProps {
-  recentPlay: RecentPlay;
+export interface QuickAccessItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  type?: RecentPlay["type"];
+  coverArt?: string;
+  // biome-ignore lint/suspicious/noExplicitAny: avoid expo-router Href union explosion
+  href?: any;
 }
 
-function HomeShortcutIcon({ type }: { type: RecentPlay["type"] }) {
-  switch (type) {
-    case "album":
-      return <Disc3 size={24} color="white" />;
-    case "artist":
-      return <User size={24} color="white" />;
-    case "playlist":
-      return <ListMusic size={24} color="white" />;
-    case "favorites":
-      return <Heart size={24} color="white" fill="white" />;
-    case "internetRadioStation":
-      return <Radio size={24} color="white" />;
-  }
+interface HomeShortcutProps {
+  recentPlay: QuickAccessItem;
 }
 
 function HomeShortcut({ recentPlay }: HomeShortcutProps) {
-  const { t } = useTranslation();
-  const [blue500, emerald500] = Uniwind.getCSSVariable([
-    "--color-blue-500",
-    "--color-emerald-500",
-  ]) as string[];
-  const href = useMemo<Href>(() => {
-    if (recentPlay.type === "artist") {
-      return `/artists/${recentPlay.id}`;
-    }
-    if (recentPlay.type === "album") {
-      return `/albums/${recentPlay.id}`;
-    }
-    if (recentPlay.type === "playlist") {
-      return `/playlists/${recentPlay.id}`;
-    }
-    if (recentPlay.type === "favorites") {
-      return "/favorites";
-    }
-    if (recentPlay.type === "internetRadioStation") {
-      return {
-        pathname: "/internet-radio-stations/[id]",
-        params: {
-          id: recentPlay.id,
-          homePageUrl: recentPlay.homePageUrl,
-          streamUrl: recentPlay.streamUrl,
-          name: recentPlay.title,
-          imageUrl: recentPlay.coverArt,
-          tags: recentPlay.tags,
-          country: recentPlay.country,
-          countrySubdivision: recentPlay.countrySubdivision,
-          languages: recentPlay.languages,
-          source: recentPlay.source,
-        },
-      };
-    }
-    return "/(app)/(tabs)/(home)";
-  }, [recentPlay]);
+  const isFavorites =
+    recentPlay.type === "favorites" || recentPlay.id === "favorites";
+  const href = recentPlay.href ?? "/(app)/(tabs)/(home)";
 
   return (
-    <FadeOutScaleDown href={href} className="w-1/2">
-      <HStack className="items-center rounded-md bg-primary-500 overflow-hidden">
-        <ImageWithFallback
-          size="none"
-          source={
-            recentPlay.coverArt
-              ? {
-                  uri:
-                    recentPlay.type === "internetRadioStation"
-                      ? recentPlay.coverArt
-                      : artworkUrl(recentPlay.coverArt),
-                }
-              : undefined
-          }
-          className="w-16 h-16 aspect-square"
-          alt="Home shortcut cover"
-          fallback={
-            <Box className="w-16 h-16 aspect-square rounded-md bg-primary-800 items-center justify-center">
-              {recentPlay.type === "favorites" ? (
-                <LinearGradient
-                  colors={[blue500, emerald500]}
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <HomeShortcutIcon type={recentPlay.type} />
-                </LinearGradient>
-              ) : (
-                <HomeShortcutIcon type={recentPlay.type} />
-              )}
-            </Box>
-          }
-        />
-
-        <Box className="flex-1">
-          <Heading
-            numberOfLines={2}
-            ellipsizeMode="tail"
-            size="sm"
-            className="text-white font-bold mx-2"
+    <FadeOutScaleDown href={href} className="flex-1 min-w-0">
+      <HStack className="h-[52px] bg-[#16141F] border border-white/[0.07] rounded-xl items-center px-2 py-1 gap-x-2.5 active:border-purple-500/40 active:bg-white/[0.08]">
+        {isFavorites ? (
+          <LinearGradient
+            colors={["#3B82F6", "#8B5CF6"]}
+            className="w-10 h-10 rounded-lg items-center justify-center aspect-square"
           >
-            {recentPlay.type === "favorites"
-              ? t("app.favorites.title")
-              : recentPlay.title}
-          </Heading>
-        </Box>
+            <Heart size={18} color="white" fill="white" />
+          </LinearGradient>
+        ) : (
+          <ImageWithFallback
+            size="none"
+            source={
+              recentPlay.coverArt
+                ? {
+                    uri:
+                      recentPlay.type === "internetRadioStation"
+                        ? recentPlay.coverArt
+                        : artworkUrl(recentPlay.coverArt, 120),
+                  }
+                : undefined
+            }
+            className="w-10 h-10 rounded-lg aspect-square"
+            alt={recentPlay.title}
+            fallback={
+              <Box className="w-10 h-10 rounded-lg bg-purple-950/60 border border-purple-500/20 items-center justify-center aspect-square">
+                <Disc3 size={18} color="#A78BFA" />
+              </Box>
+            }
+          />
+        )}
+
+        <VStack className="flex-1 min-w-0 justify-center">
+          <Text
+            numberOfLines={1}
+            className="text-white font-bold text-xs leading-tight"
+          >
+            {recentPlay.title}
+          </Text>
+          {recentPlay.subtitle ? (
+            <Text
+              numberOfLines={1}
+              className="text-zinc-400 text-[10px] mt-0.5 leading-tight"
+            >
+              {recentPlay.subtitle}
+            </Text>
+          ) : null}
+        </VStack>
       </HStack>
     </FadeOutScaleDown>
   );

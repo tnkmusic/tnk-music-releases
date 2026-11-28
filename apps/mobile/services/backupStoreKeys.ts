@@ -13,6 +13,7 @@ export const GLOBAL_KEYS = [
   "podcasts",
   "musicFolders",
   "radioStations",
+  "playbackSession",
 ] as const;
 
 // Persisted stores namespaced per (server, user) via createDynamicScopedStorage

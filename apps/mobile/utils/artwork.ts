@@ -8,7 +8,9 @@ import { artworkCacheKey } from "@/utils/artworkCacheKey";
 
 const navidromeSubsonicApiVersion =
   process.env.EXPO_PUBLIC_OPENSUBSONIC_API_VERSION || "";
-const navidromeClient = process.env.EXPO_PUBLIC_CLIENT_NAME || "";
+const navidromeClient = encodeURIComponent(
+  process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music",
+);
 
 // Resolves a cover id against the offline artwork cache, following the alias
 // table when the id has no file of its own (track covers point at their

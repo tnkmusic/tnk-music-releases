@@ -222,6 +222,9 @@ export class OfflineDownloadService {
   private tlsBlockedUntil = 0;
   private removingCollections: Set<string> = new Set();
   private removingListeners: Set<() => void> = new Set();
+  private queuePaused = false;
+  private manuallyPausedIds: Set<string> = new Set();
+  private inFlightAbortControllers: Map<string, AbortController> = new Map();
 
   private constructor() {
     subscribeConnectionType((type) => {
@@ -420,6 +423,88 @@ export class OfflineDownloadService {
     }
   }
 
+  isQueuePaused(): boolean {
+    return this.queuePaused;
+  }
+
+  pauseAll(): void {
+    this.queuePaused = true;
+    this.pauseQueued();
+  }
+
+  resumeAll(): void {
+    this.queuePaused = false;
+    this.manuallyPausedIds.clear();
+    this.resume();
+  }
+
+  cancelAll(): void {
+    this.manuallyPausedIds.clear();
+    for (const controller of this.inFlightAbortControllers.values()) {
+      controller.abort();
+    }
+    this.inFlightAbortControllers.clear();
+    const offlineStore = useOffline.getState();
+    const queuedIds = offlineStore.downloadQueue.map((t) => t.id);
+    this.cancelQueuedDownloads(queuedIds);
+    offlineStore.clearDownloadQueue();
+    offlineStore.clearFailedDownloads();
+  }
+
+  retryFailed(): void {
+    const offlineStore = useOffline.getState();
+    const failedIds = Object.keys(offlineStore.downloadProgress).filter(
+      (id) => offlineStore.downloadProgress[id]?.status === "failed",
+    );
+    for (const id of failedIds) {
+      this.attempts.delete(id);
+    }
+    offlineStore.clearFailedDownloads();
+    this.resumeAll();
+  }
+
+  pauseTrack(trackId: string): void {
+    this.manuallyPausedIds.add(trackId);
+    const controller = this.inFlightAbortControllers.get(trackId);
+    if (controller) {
+      controller.abort();
+      this.inFlightAbortControllers.delete(trackId);
+    }
+    const offlineStore = useOffline.getState();
+    const progress = offlineStore.downloadProgress[trackId];
+    offlineStore.setDownloadProgress(trackId, {
+      trackId,
+      status: "paused",
+      progress: progress?.progress ?? 0,
+      downloadedBytes: progress?.downloadedBytes,
+      totalBytes: progress?.totalBytes,
+    });
+  }
+
+  resumeTrack(trackId: string): void {
+    this.manuallyPausedIds.delete(trackId);
+    const offlineStore = useOffline.getState();
+    const progress = offlineStore.downloadProgress[trackId];
+    offlineStore.setDownloadProgress(trackId, {
+      trackId,
+      status: "pending",
+      progress: progress?.progress ?? 0,
+      downloadedBytes: progress?.downloadedBytes,
+      totalBytes: progress?.totalBytes,
+    });
+    this.resume();
+  }
+
+  cancelTrack(trackId: string): void {
+    this.manuallyPausedIds.delete(trackId);
+    const controller = this.inFlightAbortControllers.get(trackId);
+    if (controller) {
+      controller.abort();
+      this.inFlightAbortControllers.delete(trackId);
+    }
+    this.cancelQueuedDownloads([trackId]);
+  }
+
   // Drains the queue persisted by a previous session and reconciles stale
   // progress. Must be called *after* the offline store has rehydrated (the
   // store is scoped and uses skipHydration), so the app layout drives it on
@@ -509,6 +594,11 @@ export class OfflineDownloadService {
     // by a drain kicked from executeDownload's finally.
     if (this.retryTimer) return;
 
+    if (this.queuePaused) {
+      this.pauseQueued();
+      return;
+    }
+
     if (downloadsWifiOnly && getConnectionType() !== "wifi") {
       this.pauseQueued();
       return;
@@ -523,9 +613,13 @@ export class OfflineDownloadService {
       return;
     }
 
-    while (this.activeIds.size < MAX_CONCURRENT_DOWNLOADS) {
+    const maxConcurrent = Math.max(
+      1,
+      useAppBase.getState().simultaneousDownloads || MAX_CONCURRENT_DOWNLOADS,
+    );
+    while (this.activeIds.size < maxConcurrent) {
       const next = offlineStore.downloadQueue.find(
-        (t) => !this.isInFlight(t.id),
+        (t) => !this.isInFlight(t.id) && !this.manuallyPausedIds.has(t.id),
       );
       if (!next) return;
       this.activeIds.add(next.id);
@@ -766,14 +860,66 @@ export class OfflineDownloadService {
       } catch {}
     };
 
-    let downloadResult = await File.downloadFileAsync(
-      url,
-      new File(stagingDir, stagedName),
-      {
-        idempotent: true,
-        headers: requestHeadersForUrl(url),
-      },
-    );
+    const abortController = new AbortController();
+    this.inFlightAbortControllers.set(track.id, abortController);
+
+    let lastProgressUpdate = 0;
+    let lastBytesWritten = 0;
+    let lastTime = Date.now();
+
+    let downloadResult: File;
+    try {
+      downloadResult = await File.downloadFileAsync(
+        url,
+        new File(stagingDir, stagedName),
+        {
+          idempotent: true,
+          headers: requestHeadersForUrl(url),
+          signal: abortController.signal,
+          onProgress: (data: { bytesWritten: number; totalBytes: number }) => {
+            const now = Date.now();
+            const bytesWritten = data.bytesWritten;
+            const totalBytes =
+              data.totalBytes > 0 ? data.totalBytes : track.size || 0;
+            const percent =
+              totalBytes > 0
+                ? Math.min(99, Math.round((bytesWritten / totalBytes) * 100))
+                : 0;
+
+            if (
+              now - lastProgressUpdate >= 200 ||
+              bytesWritten === totalBytes
+            ) {
+              const timeDiff = (now - lastTime) / 1000;
+              const bytesDiff = bytesWritten - lastBytesWritten;
+              const speed =
+                timeDiff > 0 && bytesDiff >= 0
+                  ? Math.round(bytesDiff / timeDiff)
+                  : 0;
+              const remainingBytes = Math.max(0, totalBytes - bytesWritten);
+              const estimatedSec =
+                speed > 0 ? Math.round(remainingBytes / speed) : undefined;
+
+              lastProgressUpdate = now;
+              lastTime = now;
+              lastBytesWritten = bytesWritten;
+
+              offlineStore.setDownloadProgress(track.id, {
+                trackId: track.id,
+                status: "downloading",
+                progress: percent,
+                downloadedBytes: bytesWritten,
+                totalBytes: totalBytes > 0 ? totalBytes : undefined,
+                speed,
+                estimatedRemainingSec: estimatedSec,
+              });
+            }
+          },
+        },
+      );
+    } finally {
+      this.inFlightAbortControllers.delete(track.id);
+    }
 
     if (!downloadResult.exists) {
       discardStaged(downloadResult);

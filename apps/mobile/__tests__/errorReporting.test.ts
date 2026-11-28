@@ -22,7 +22,7 @@ jest.mock("@/services/network", () => ({
 }));
 
 import axios from "axios";
-import { reportError } from "@/services/errorReporting";
+import { reportError, scrubEvent } from "@/services/errorReporting";
 import { logError } from "@/utils/log";
 
 const realDev = (global as { __DEV__?: boolean }).__DEV__;
@@ -591,5 +591,53 @@ describe("logError", () => {
     error.response = { status: 501 } as never;
     logError(error);
     expect(mockCapture).not.toHaveBeenCalled();
+  });
+
+  describe("scrubEvent", () => {
+    it("scrubs passwords and tokens from event requests", () => {
+      const event = {
+        request: {
+          url: "https://music.example.com/rest/ping?u=admin&p=supersecret&v=1.16.1",
+          query_string: "u=admin&p=supersecret&v=1.16.1",
+          headers: {
+            Authorization: "Bearer token123",
+            "X-Emby-Token": "embysecret",
+            "Content-Type": "application/json",
+          },
+        },
+        user: {
+          id: "anonymous_id",
+          ip_address: "192.168.1.100",
+          email: "user@example.com",
+          username: "admin",
+        },
+      };
+
+      const scrubbed = scrubEvent(event as never);
+      expect(scrubbed).not.toBeNull();
+      expect(scrubbed?.request?.url).toContain("p=[Filtered]");
+      expect(scrubbed?.request?.url).not.toContain("supersecret");
+      expect(scrubbed?.request?.query_string).toContain("p=[Filtered]");
+      expect(scrubbed?.request?.headers?.Authorization).toBe("[Filtered]");
+      expect(scrubbed?.request?.headers?.["X-Emby-Token"]).toBe("[Filtered]");
+      expect(scrubbed?.request?.headers?.["Content-Type"]).toBe(
+        "application/json",
+      );
+      expect(scrubbed?.user?.ip_address).toBeUndefined();
+      expect(scrubbed?.user?.email).toBeUndefined();
+      expect(scrubbed?.user?.username).toBeUndefined();
+    });
+
+    it("drops event entirely when crashReportingEnabled is false in production", () => {
+      const originalEnv = process.env.NODE_ENV;
+      try {
+        (process.env as Record<string, string>).NODE_ENV = "production";
+        const event = { message: "fatal crash" };
+        const result = scrubEvent(event as never);
+        expect(result).toBeNull();
+      } finally {
+        (process.env as Record<string, string>).NODE_ENV = originalEnv;
+      }
+    });
   });
 });

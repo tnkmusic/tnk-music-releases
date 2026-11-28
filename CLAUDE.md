@@ -165,9 +165,9 @@ Both states degrade to the same offline experience by default: the session stays
 
 ### Android home-screen widgets
 
-- Native widgets are bundled by `plugins/withWidgets.js` (Kotlin sources injected into `android/` during prebuild). The native module is exposed to JS as `NativeModules.WavioWidget`.
+- Native widgets are bundled by `plugins/withWidgets.js` (Kotlin sources injected into `android/` during prebuild). The native module is exposed to JS as `NativeModules.TnkWidget`.
 - `services/widget.ts` is the JS-side controller. It subscribes to the queue store and `subscribePlaybackStatus` to push now-playing updates (`updateNowPlaying`, `setIsPlaying`) and recently played items (`updateRecent`) to the widget. Cover art dominant color is computed with `react-native-image-colors`.
-- Widget is Android-only; the module is gated on `Platform.OS === "android"` and a non-null `NativeModules.WavioWidget`.
+- Widget is Android-only; the module is gated on `Platform.OS === "android"` and a non-null `NativeModules.TnkWidget`.
 
 ### UI
 

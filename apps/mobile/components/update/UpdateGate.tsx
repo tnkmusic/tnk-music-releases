@@ -1,12 +1,21 @@
 import UpdateAvailableDialog from "@/components/update/UpdateAvailableDialog";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
 
-// Mounted once in the authenticated app shell. Runs the launch-time update check
-// and drives the github-updater dialog. Store builds surface their update via
-// the OS overlay, so nothing is rendered for them.
+// Mounted once in the authenticated app shell. Runs the launch and 6-hour
+// foreground update checks and drives the direct-APK updater dialog. Store
+// builds surface their updates via the OS overlay instead.
 export default function UpdateGate() {
-  const { status, update, progress, startDownload, dismiss, isStore } =
-    useAppUpdate({ autoCheck: true });
+  const {
+    status,
+    update,
+    progress,
+    errorCode,
+    startDownload,
+    cancelDownload,
+    dismiss,
+    reset,
+    isStore,
+  } = useAppUpdate({ autoCheck: true });
 
   if (isStore) return null;
 
@@ -15,8 +24,11 @@ export default function UpdateGate() {
       status={status}
       update={update}
       progress={progress}
+      errorCode={errorCode}
       onUpdate={startDownload}
+      onCancel={cancelDownload}
       onDismiss={dismiss}
+      onDone={reset}
     />
   );
 }

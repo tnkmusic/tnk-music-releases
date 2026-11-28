@@ -52,6 +52,32 @@ function ratingOf(id: string): number | undefined {
   return useLocalLibrary.getState().ratings[id] || undefined;
 }
 
+const AUDIO_MIME_BY_SUFFIX: Record<string, string> = {
+  mp3: "audio/mpeg",
+  flac: "audio/flac",
+  ogg: "audio/ogg",
+  oga: "audio/ogg",
+  opus: "audio/ogg",
+  m4a: "audio/mp4",
+  mp4: "audio/mp4",
+  aac: "audio/aac",
+  alac: "audio/alac",
+  wav: "audio/wav",
+  wma: "audio/x-ms-wma",
+  aif: "audio/aiff",
+  aiff: "audio/aiff",
+  ape: "audio/x-monkeys-audio",
+  wv: "audio/x-wavpack",
+  dsf: "audio/dsf",
+  dff: "audio/dff",
+};
+
+function audioContentType(suffix?: string | null): string | undefined {
+  if (!suffix) return undefined;
+  const s = suffix.toLowerCase();
+  return AUDIO_MIME_BY_SUFFIX[s] ?? `audio/${s}`;
+}
+
 export function mapRowToChild(row: TrackRow): Child {
   return {
     id: row.id,
@@ -72,7 +98,7 @@ export function mapRowToChild(row: TrackRow): Child {
     genre: row.genre ?? undefined,
     coverArt: row.artwork_path ?? undefined,
     size: row.size ?? undefined,
-    contentType: row.artwork_mime ?? undefined,
+    contentType: audioContentType(row.suffix),
     suffix: row.suffix ?? undefined,
     duration:
       row.duration_ms != null ? Math.round(row.duration_ms / 1000) : undefined,

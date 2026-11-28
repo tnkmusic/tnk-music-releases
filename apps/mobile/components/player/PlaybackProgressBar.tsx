@@ -7,7 +7,7 @@ import { cn } from "@/utils/tailwind";
 export default function PlaybackProgressBar({
   position = "bottom",
 }: {
-  position?: "top" | "bottom";
+  position?: "top" | "bottom" | "inset";
 }) {
   // Driven on the UI thread from a shared value. This bar lives in the always-on
   // FloatingPlayer, so re-rendering it on every ~4 Hz progress tick would commit
@@ -17,6 +17,19 @@ export default function PlaybackProgressBar({
   const fillStyle = useAnimatedStyle(() => ({
     width: `${progress.value * 100}%`,
   }));
+
+  if (position === "inset") {
+    return (
+      <Box className="h-[3px] bg-white/10 rounded-full mx-3 mb-1.5 overflow-hidden">
+        <Animated.View
+          className="h-full bg-[#8B5CF6] rounded-full"
+          style={fillStyle}
+        />
+        {buffering && <BufferingSweep />}
+      </Box>
+    );
+  }
+
   return (
     <Box
       className={cn(

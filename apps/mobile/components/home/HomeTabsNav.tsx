@@ -52,9 +52,9 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
   const setShowDrawer = useApp((store) => store.setShowDrawer);
   const username = useAuth((store) => store.username);
   const scrollRef = useRef<RNScrollView>(null);
-  const [white, emerald500] = Uniwind.getCSSVariable([
+  const [white, purple500] = Uniwind.getCSSVariable([
     "--color-white",
-    "--color-emerald-500",
+    "--color-purple-500",
   ]) as string[];
   const capabilities = useCapabilities();
   const isOnline = useIsOnline();
@@ -94,7 +94,7 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
         testID="open-drawer-button"
         onPress={() => setShowDrawer(true)}
       >
-        <Avatar className="border-emerald-500 border-2 w-10 h-10">
+        <Avatar className="border-purple-500 border-2 w-10 h-10">
           <AvatarFallbackText className="font-body ">
             {username}
           </AvatarFallbackText>
@@ -106,7 +106,10 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
           disabled={!isOnline}
           onPress={openOutputSheet}
         >
-          <Cast size={24} color={playingRemotely ? emerald500 : white} />
+          <Cast
+            size={24}
+            color={playingRemotely ? (purple500 ?? "#8B5CF6") : white}
+          />
         </FadeOutScaleDown>
       )}
       <HStack className="flex-1 items-center relative">
@@ -124,7 +127,7 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
               onPress={() => router.navigate("/(app)/(tabs)/(home)")}
             >
               <Badge
-                className={`rounded-full ${active === "music" ? "bg-emerald-500" : "bg-primary-500"} px-4 py-1 mr-2`}
+                className={`rounded-full ${active === "music" ? "bg-purple-500" : "bg-primary-500"} px-4 py-1 mr-2`}
               >
                 <BadgeText className="normal-case text-md text-white">
                   {t("app.home.tabs.music")}
@@ -138,7 +141,7 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
                     router.navigate("/(app)/(tabs)/(home)/podcasts")
                   }
                 >
-                  <Badge className="rounded-full rounded-r-none bg-emerald-500 px-4 py-1 pr-4">
+                  <Badge className="rounded-full rounded-r-none bg-purple-500 px-4 py-1 pr-4">
                     <BadgeText className="normal-case text-md text-white">
                       {t("app.home.tabs.podcasts")}
                     </BadgeText>
@@ -150,7 +153,7 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
                   }
                 >
                   <Badge
-                    className={`rounded-full rounded-l-none ${active === "favoritePodcasts" ? "bg-emerald-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
+                    className={`rounded-full rounded-l-none ${active === "favoritePodcasts" ? "bg-purple-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
                   >
                     <BadgeText className="normal-case text-md text-white">
                       {t("app.home.tabs.favoritePodcasts")}
@@ -178,7 +181,7 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
                     )
                   }
                 >
-                  <Badge className="rounded-full rounded-r-none bg-emerald-500 px-4 py-1 pr-4">
+                  <Badge className="rounded-full rounded-r-none bg-purple-500 px-4 py-1 pr-4">
                     <BadgeText className="normal-case text-md text-white">
                       {t("app.home.tabs.internetRadioStations")}
                     </BadgeText>
@@ -192,7 +195,7 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
                   }
                 >
                   <Badge
-                    className={`rounded-full rounded-l-none ${active === "internetRadioStationsFavorites" ? "bg-emerald-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
+                    className={`rounded-full rounded-l-none ${active === "internetRadioStationsFavorites" ? "bg-purple-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
                   >
                     <BadgeText className="normal-case text-md text-white">
                       {t("app.home.tabs.radioFavorites")}

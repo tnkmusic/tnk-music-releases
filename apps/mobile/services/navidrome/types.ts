@@ -37,10 +37,19 @@ export interface NavidromeSong {
   suffix?: string;
   bitRate?: number;
   playCount?: number;
+  playDate?: string;
   starred?: boolean;
   starredAt?: string;
   path?: string;
   mbzTrackId?: string;
+  bitDepth?: number;
+  samplingRate?: number;
+  sampleRate?: number;
+  channelCount?: number;
+  channels?: number;
+  contentType?: string;
+  codec?: string;
+  audioCodec?: string;
 }
 
 // `GET /api/album`. Field names are the JSON tags of Navidrome's model.Album,

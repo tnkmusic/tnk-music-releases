@@ -34,6 +34,12 @@ function mapNavidromeSongToChild(song: NavidromeSong): Child {
     path: song.path,
     displayAlbumArtist: song.albumArtist,
     musicBrainzId: song.mbzTrackId,
+    bitDepth: song.bitDepth,
+    samplingRate: song.samplingRate ?? song.sampleRate,
+    channelCount: song.channelCount ?? song.channels,
+    contentType: song.contentType,
+    codec: song.codec,
+    audioCodec: song.audioCodec,
   };
 }
 
@@ -68,6 +74,34 @@ export const getMostPlayedSongs = async ({
   // tracks the trimmed length also signals the end of pagination.
   const song = asList<NavidromeSong>(rsp.data)
     .filter((s) => (s.playCount ?? 0) > 0)
+    .map(mapNavidromeSongToChild);
+  return { songs: { song } };
+};
+
+export const getRecentlyPlayedSongs = async ({
+  size = 20,
+  offset = 0,
+  musicFolderId,
+}: {
+  size?: number;
+  offset?: number;
+  musicFolderId?: string;
+} = {}): Promise<{ songs: Songs }> => {
+  const { serverType, hasNavidromeNative } = useAuthBase.getState();
+  if (serverType !== "navidrome" || !hasNavidromeNative) {
+    return { songs: { song: [] } };
+  }
+  const rsp = await navidromeApiInstance.get<NavidromeSong[]>("/song", {
+    params: {
+      _sort: "playDate",
+      _order: "DESC",
+      _start: offset,
+      _end: offset + size,
+      library_id: musicFolderId,
+    },
+  });
+  const song = asList<NavidromeSong>(rsp.data)
+    .filter((s) => s.playDate || (s.playCount ?? 0) > 0)
     .map(mapNavidromeSongToChild);
   return { songs: { song } };
 };

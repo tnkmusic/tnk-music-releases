@@ -11,7 +11,7 @@ import {
 import type { QueuedListen } from "@/stores/listenBrainz";
 import type { QueueTrack } from "@/stores/queue";
 
-const CLIENT_NAME = "Wavio";
+const CLIENT_NAME = process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music";
 
 // The rule is identical on Last.fm, so it lives in services/scrobbling. Kept
 // exported under the old name because the tests and existing call sites use it.

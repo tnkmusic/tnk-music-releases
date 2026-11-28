@@ -27,7 +27,7 @@ import { useAuthBase } from "@/stores/auth";
 
 const openSubsonicApiVersion =
   process.env.EXPO_PUBLIC_OPENSUBSONIC_API_VERSION || "";
-const clientName = process.env.EXPO_PUBLIC_CLIENT_NAME || "Wavio";
+const clientName = process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music";
 
 // Two attempts, spaced, and both must be rejected before we sign anyone out.
 // One ping is not enough: if a server only fails under load, the first attempt

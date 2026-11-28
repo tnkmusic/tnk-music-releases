@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { AppState, type AppStateStatus, Platform } from "react-native";
 import {
   isGithubDistribution,
   isStoreDistribution,
 } from "@/config/distribution";
 import { useIsDeviceOnline } from "@/hooks/useIsOnline";
 import {
+  AppUpdateError,
   checkForGithubUpdate,
+  checkUpdateServerHealth,
   downloadAndInstall,
   type GithubUpdate,
   isGithubRateLimited,
   isStoreUpdateAvailable,
   startStoreUpdate,
+  type UpdateErrorCode,
 } from "@/services/appUpdate";
-import useApp from "@/stores/app";
+import useApp, { useAppBase } from "@/stores/app";
 
 export type UpdateStatus =
   | "idle"
@@ -21,22 +24,37 @@ export type UpdateStatus =
   | "available"
   | "downloading"
   | "installing"
+  | "installed"
+  | "installCanceled"
   | "upToDate"
   | "checkFailed"
   | "error";
 
-// Re-check GitHub at most this often on auto-check (manual checks bypass it), so
-// launches stay well under GitHub's 60 req/h unauthenticated limit.
-const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+export type UpdateServerStatus =
+  | "unknown"
+  | "checking"
+  | "online"
+  | "unavailable"
+  | "offline"
+  | "store";
 
-// The GitHub updater only makes sense on a side-loaded Android APK.
+// Re-check automatically at most every 6 hours (manual checks bypass it).
+export const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+// Direct-APK updater runs on side-loaded Android builds.
 const githubUpdaterSupported =
   isGithubDistribution && Platform.OS === "android";
 
-// Orchestrates the in-app updater. Pass `{ autoCheck: true }` from the single
-// launch-time gate; the settings screen uses it without auto-check for the
-// manual "Check for updates" button. Both branches (github APK / store) are
-// handled here so callers stay distribution-agnostic.
+const AUTO_CHECK_ELIGIBLE_STATUSES = new Set<UpdateStatus>([
+  "idle",
+  "upToDate",
+  "checkFailed",
+]);
+
+/**
+ * Orchestrates both launch/6-hour automatic update checks and manual checks,
+ * download verification, and user-confirmed Android package installation.
+ */
 export function useAppUpdate({ autoCheck = false } = {}) {
   const autoUpdateCheckEnabled = useApp((s) => s.autoUpdateCheckEnabled);
   const lastDismissedUpdateVersion = useApp(
@@ -52,21 +70,62 @@ export function useAppUpdate({ autoCheck = false } = {}) {
   const [status, setStatus] = useState<UpdateStatus>("idle");
   const [update, setUpdate] = useState<GithubUpdate | null>(null);
   const [progress, setProgress] = useState(0);
-  const abortRef = useRef<AbortController | null>(null);
-  const ranAutoCheck = useRef(false);
+  const [errorCode, setErrorCode] = useState<UpdateErrorCode | null>(null);
+  const [serverStatus, setServerStatus] = useState<UpdateServerStatus>(() =>
+    isStoreDistribution ? "store" : !isDeviceOnline ? "offline" : "unknown",
+  );
 
-  // `manual` bypasses the throttle and the dismissal filter (an explicit tap
-  // always re-surfaces an available update); the auto path honours both.
+  const abortRef = useRef<AbortController | null>(null);
+  const checkingRef = useRef(false);
+  const ranStoreAutoCheckRef = useRef(false);
+  const statusRef = useRef<UpdateStatus>(status);
+  statusRef.current = status;
+
+  useEffect(() => {
+    if (isStoreDistribution) {
+      setServerStatus("store");
+      return;
+    }
+    if (!isDeviceOnline) {
+      setServerStatus("offline");
+    } else {
+      setServerStatus((prev) => (prev === "offline" ? "unknown" : prev));
+    }
+  }, [isDeviceOnline]);
+
+  const refreshServerStatus = useCallback(async () => {
+    if (isStoreDistribution) {
+      setServerStatus("store");
+      return;
+    }
+    if (!isDeviceOnline) {
+      setServerStatus("offline");
+      return;
+    }
+    setServerStatus("checking");
+    const healthy = await checkUpdateServerHealth();
+    setServerStatus(healthy ? "online" : "unavailable");
+  }, [isDeviceOnline]);
+
+  // `manual` bypasses the 6-hour throttle and dismissed-version filter.
   const runGithubCheck = useCallback(
     async (manual: boolean) => {
+      if (checkingRef.current) return;
+      if (!isDeviceOnline) {
+        setServerStatus("offline");
+        if (manual) setStatus("checkFailed");
+        return;
+      }
+
+      checkingRef.current = true;
+      setErrorCode(null);
       setStatus("checking");
       try {
         const result = await checkForGithubUpdate();
-        // Only stamp the throttle on a completed check. A failure (below) leaves
-        // it untouched so the next launch retries instead of being suppressed for
-        // hours by a transient blip.
         setLastUpdateCheckAt(Date.now());
+        setServerStatus(result?.source === "github" ? "unavailable" : "online");
         if (!result) {
+          setUpdate(null);
           setStatus(manual ? "upToDate" : "idle");
           return;
         }
@@ -77,27 +136,38 @@ export function useAppUpdate({ autoCheck = false } = {}) {
         setUpdate(result);
         setStatus("available");
       } catch (error) {
-        // A blip leaves the throttle unstamped on purpose (above) so the next
-        // launch retries. Being over GitHub's hourly quota is the opposite case:
-        // an immediate retry is bound to fail too and spends more of the same
-        // quota, so record it as a completed check and wait out the interval.
+        setServerStatus(!isDeviceOnline ? "offline" : "unavailable");
         if (isGithubRateLimited(error)) setLastUpdateCheckAt(Date.now());
         setStatus(manual ? "checkFailed" : "idle");
+      } finally {
+        checkingRef.current = false;
       }
     },
-    [lastDismissedUpdateVersion, setLastUpdateCheckAt],
+    [isDeviceOnline, lastDismissedUpdateVersion, setLastUpdateCheckAt],
   );
 
-  const runStoreCheck = useCallback(async (manual: boolean) => {
-    setStatus("checking");
-    const available = await isStoreUpdateAvailable();
-    if (available) {
-      await startStoreUpdate();
-      setStatus("idle");
-    } else {
-      setStatus(manual ? "upToDate" : "idle");
-    }
-  }, []);
+  const runStoreCheck = useCallback(
+    async (manual: boolean) => {
+      if (checkingRef.current) return;
+      checkingRef.current = true;
+      setStatus("checking");
+      try {
+        const available = await isStoreUpdateAvailable();
+        setLastUpdateCheckAt(Date.now());
+        if (available) {
+          await startStoreUpdate();
+          setStatus("idle");
+        } else {
+          setStatus(manual ? "upToDate" : "idle");
+        }
+      } catch {
+        setStatus(manual ? "checkFailed" : "idle");
+      } finally {
+        checkingRef.current = false;
+      }
+    },
+    [setLastUpdateCheckAt],
+  );
 
   // Manual "Check for updates" — used by the settings screen.
   const check = useCallback(async () => {
@@ -114,20 +184,37 @@ export function useAppUpdate({ autoCheck = false } = {}) {
     if (!update?.asset) return;
     const controller = new AbortController();
     abortRef.current = controller;
+    setErrorCode(null);
     setProgress(0);
     setStatus("downloading");
     try {
-      await downloadAndInstall(
+      const outcome = await downloadAndInstall(
         update,
         (fraction) => setProgress(fraction),
         controller.signal,
+        () => setStatus("installing"),
       );
-      setStatus("installing");
-    } catch {
+      if (controller.signal.aborted) return;
+      setStatus(outcome === "canceled" ? "installCanceled" : "installed");
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setErrorCode(
+        error instanceof AppUpdateError ? error.code : "downloadFailed",
+      );
       setStatus("error");
     } finally {
-      abortRef.current = null;
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
     }
+  }, [update]);
+
+  const cancelDownload = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setProgress(0);
+    setErrorCode(null);
+    setStatus(update ? "available" : "idle");
   }, [update]);
 
   const dismiss = useCallback(() => {
@@ -135,50 +222,75 @@ export function useAppUpdate({ autoCheck = false } = {}) {
     abortRef.current = null;
     if (update) setLastDismissedUpdateVersion(update.version);
     setUpdate(null);
+    setProgress(0);
+    setErrorCode(null);
     setStatus("idle");
   }, [update, setLastDismissedUpdateVersion]);
 
-  // Reset transient UI state (e.g. clearing an "up to date" toast) without
-  // recording a dismissal.
+  // Clears transient dialog/toast state without suppressing future prompts.
   const reset = useCallback(() => {
     setUpdate(null);
-    setStatus("idle");
     setProgress(0);
+    setErrorCode(null);
+    setStatus("idle");
   }, []);
 
-  useEffect(() => {
-    if (!autoCheck || ranAutoCheck.current) return;
-    if (!autoUpdateCheckEnabled || !isDeviceOnline) return;
+  const maybeAutoCheck = useCallback(() => {
+    if (!autoCheck || !autoUpdateCheckEnabled || !isDeviceOnline) return;
+    if (checkingRef.current) return;
+    if (!AUTO_CHECK_ELIGIBLE_STATUSES.has(statusRef.current)) return;
 
     if (isStoreDistribution) {
-      ranAutoCheck.current = true;
+      if (ranStoreAutoCheckRef.current) return;
+      ranStoreAutoCheckRef.current = true;
       void runStoreCheck(false);
       return;
     }
     if (!githubUpdaterSupported) return;
 
+    const latestCheck = useAppBase.getState().lastUpdateCheckAt;
     const throttled =
-      lastUpdateCheckAt != null &&
-      Date.now() - lastUpdateCheckAt < AUTO_CHECK_INTERVAL_MS;
+      latestCheck != null && Date.now() - latestCheck < AUTO_CHECK_INTERVAL_MS;
     if (throttled) return;
 
-    ranAutoCheck.current = true;
     void runGithubCheck(false);
   }, [
     autoCheck,
     autoUpdateCheckEnabled,
     isDeviceOnline,
-    lastUpdateCheckAt,
     runGithubCheck,
     runStoreCheck,
   ]);
+
+  useEffect(() => {
+    maybeAutoCheck();
+  }, [maybeAutoCheck]);
+
+  useEffect(() => {
+    if (!autoCheck) return;
+    const subscription = AppState.addEventListener(
+      "change",
+      (nextState: AppStateStatus) => {
+        if (nextState === "active") {
+          maybeAutoCheck();
+        }
+      },
+    );
+    return () => subscription.remove();
+  }, [autoCheck, maybeAutoCheck]);
 
   return {
     status,
     update,
     progress,
+    errorCode,
+    serverStatus,
+    lastCheckedAt: lastUpdateCheckAt,
+    isOffline: !isDeviceOnline,
     check,
+    refreshServerStatus,
     startDownload,
+    cancelDownload,
     dismiss,
     reset,
     isStore: isStoreDistribution,

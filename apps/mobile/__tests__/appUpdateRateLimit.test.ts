@@ -37,6 +37,7 @@ const httpError = (status: number) =>
   });
 
 beforeEach(() => {
+  process.env.EXPO_PUBLIC_UPDATE_REPO = "test-repo/test-app";
   mockGet.mockReset();
   mockReportError.mockReset();
 });
@@ -72,6 +73,12 @@ describe("the GitHub update check", () => {
     expect(mockReportError.mock.calls[0][1]).toMatchObject({
       notFoundIsExpected: true,
     });
+  });
+
+  it("safely returns null when update repo is not configured", async () => {
+    delete process.env.EXPO_PUBLIC_UPDATE_REPO;
+    await expect(fetchLatestRelease()).resolves.toBeNull();
+    expect(mockGet).not.toHaveBeenCalled();
   });
 });
 

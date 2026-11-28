@@ -27,9 +27,9 @@ const LABEL_KEYS = {
 // routes. Keeping the indirection means a route move is a TS edit, not a
 // prebuild.
 const SHORTCUTS = [
-  { id: "search", uri: "wavio://shortcuts/search" },
-  { id: "library", uri: "wavio://shortcuts/library" },
-  { id: "queue", uri: "wavio://shortcuts/queue" },
+  { id: "search", uri: "tnk-music://shortcuts/search" },
+  { id: "library", uri: "tnk-music://shortcuts/library" },
+  { id: "queue", uri: "tnk-music://shortcuts/queue" },
 ];
 
 // ---------- res/drawable ----------
@@ -171,7 +171,7 @@ const withShortcutResources = (config) =>
       writeFile(
         path.join(resRoot, "xml"),
         "shortcuts.xml",
-        shortcutsXml(cfg.android?.package ?? "com.jmercier.wavio"),
+        shortcutsXml(cfg.android?.package ?? "com.tnk.music"),
       );
 
       writeFile(drawableDir, "shortcut_bg.xml", SHORTCUT_BG);

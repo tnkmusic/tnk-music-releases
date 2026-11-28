@@ -4,12 +4,14 @@ import {
 } from "@gorhom/bottom-sheet";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useQueryClient } from "@tanstack/react-query";
-import { parse } from "date-fns/parse";
 import * as Clipboard from "expo-clipboard";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import ArrowDown from "lucide-react-native/dist/esm/icons/arrow-down.mjs";
 import ArrowLeft from "lucide-react-native/dist/esm/icons/arrow-left.mjs";
+import CirclePause from "lucide-react-native/dist/esm/icons/circle-pause.mjs";
+import CirclePlay from "lucide-react-native/dist/esm/icons/circle-play.mjs";
 import PlusCircle from "lucide-react-native/dist/esm/icons/circle-plus.mjs";
 import ClipboardIcon from "lucide-react-native/dist/esm/icons/clipboard.mjs";
 import ClipboardCheck from "lucide-react-native/dist/esm/icons/clipboard-check.mjs";
@@ -22,18 +24,13 @@ import ListPlus from "lucide-react-native/dist/esm/icons/list-plus.mjs";
 import ListStart from "lucide-react-native/dist/esm/icons/list-start.mjs";
 import RefreshCw from "lucide-react-native/dist/esm/icons/refresh-cw.mjs";
 import Share2 from "lucide-react-native/dist/esm/icons/share-2.mjs";
+import Shuffle from "lucide-react-native/dist/esm/icons/shuffle.mjs";
 import Star from "lucide-react-native/dist/esm/icons/star.mjs";
 import User from "lucide-react-native/dist/esm/icons/user.mjs";
 import X from "lucide-react-native/dist/esm/icons/x.mjs";
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Linking } from "react-native";
+import { Linking, StyleSheet } from "react-native";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -42,12 +39,13 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle as SvgCircle } from "react-native-svg";
 import { Uniwind } from "uniwind";
 import LastFM from "@/assets/images/lastfm.svg";
 import MusicBrainz from "@/assets/images/musicbrainz.svg";
-import AnimatedHeart from "@/components/AnimatedHeart";
 import AlbumListItem from "@/components/albums/AlbumListItem";
 import AlbumListItemSkeleton from "@/components/albums/AlbumListItemSkeleton";
+import ServerStatusIndicator from "@/components/auth/ServerStatusIndicator";
 import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
 import DownloadedBadge from "@/components/DownloadedBadge";
 import EmptyDisplay from "@/components/EmptyDisplay";
@@ -56,9 +54,7 @@ import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import CollectionDownloadedCount from "@/components/offline/CollectionDownloadedCount";
 import RemoveDownloadsDialog from "@/components/offline/RemoveDownloadsDialog";
-import PlayPauseButton from "@/components/PlayPauseButton";
 import RatingModal from "@/components/RatingModal";
-import ShuffleToggle from "@/components/ShuffleToggle";
 import TrackListItem from "@/components/tracks/TrackListItem";
 import TrackListItemSkeleton from "@/components/tracks/TrackListItemSkeleton";
 import { Box } from "@/components/ui/box";
@@ -90,13 +86,13 @@ import {
 } from "@/hooks/offline";
 import { useIsPlaying } from "@/hooks/player";
 import { useCapabilities } from "@/hooks/useCapabilities";
-import useImageColors from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useRefreshRecentPlay } from "@/hooks/useRefreshRecentPlay";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import { playTracks, togglePlayPause } from "@/services/player";
 import useApp from "@/stores/app";
+import useOffline from "@/stores/offline";
 import useQueue, { type QueueSource } from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
 import useTrackSelection from "@/stores/trackSelection";
@@ -104,7 +100,7 @@ import type { AlbumListRow } from "@/utils/albumDiscRows";
 import { buildAlbumListRows } from "@/utils/albumDiscRows";
 import { artworkUrl } from "@/utils/artwork";
 import { childToTrack } from "@/utils/childToTrack";
-import { format, formatDuration } from "@/utils/date";
+import { formatDuration } from "@/utils/date";
 import { loadingData } from "@/utils/loadingData";
 import { logError } from "@/utils/log";
 import { goBackOrHome } from "@/utils/navigation";
@@ -167,13 +163,6 @@ export default function AlbumDetail() {
     isLoading: discoverMoreIsLoading,
     error: discoverMoreError,
   } = useArtist(data?.album?.artistId ?? "");
-  const colors = useImageColors(artworkUrl(data?.album?.coverArt));
-  const topColor =
-    (colors?.platform === "ios"
-      ? colors.primary
-      : colors?.muted === black
-        ? colors?.darkVibrant
-        : colors?.muted) || black;
   const addRecentPlay = useRecentPlays((store) => store.addRecentPlay);
   const insets = useSafeAreaInsets();
   const screenBottomPadding = useScreenBottomPadding();
@@ -209,6 +198,7 @@ export default function AlbumDetail() {
   const scrollHandler = useAnimatedScrollHandler((event) => {
     offsetY.value = event.contentOffset.y;
   });
+
   const handlePresentModalPress = useCallback(() => {
     bottomSheetModalRef.current?.present();
   }, []);
@@ -246,7 +236,7 @@ export default function AlbumDetail() {
             ),
           });
         },
-        onError: (error) => {
+        onError: (_error) => {
           queryClient.setQueryData(["album", id], {
             ...data,
             album: {
@@ -299,7 +289,7 @@ export default function AlbumDetail() {
             ),
           });
         },
-        onError: (error) => {
+        onError: (_error) => {
           queryClient.setQueryData(["album", id], {
             ...data,
             album: {
@@ -396,7 +386,7 @@ export default function AlbumDetail() {
             ),
           });
         },
-        onError: (error) => {
+        onError: (_error) => {
           toast.show({
             placement: "top",
             duration: TOAST_DURATION.default,
@@ -500,6 +490,31 @@ export default function AlbumDetail() {
     [id, data?.album],
   );
   const albumDownload = useCollectionDownload(serverAlbumTracks, albumMeta);
+  const downloadedMap = useOffline((s) => s.downloadedTracks);
+  const progressMap = useOffline((s) => s.downloadProgress);
+  const albumDownloadPercent = useMemo(() => {
+    if (!albumDownload.trackedIds?.length) return 0;
+    let completedCount = 0;
+    let inProgressFraction = 0;
+    for (const id of albumDownload.trackedIds) {
+      if (id in downloadedMap) {
+        completedCount += 1;
+      } else if (progressMap[id]?.progress) {
+        inProgressFraction += progressMap[id].progress / 100;
+      }
+    }
+    return Math.min(
+      99,
+      Math.max(
+        1,
+        Math.round(
+          ((completedCount + inProgressFraction) /
+            albumDownload.trackedIds.length) *
+            100,
+        ),
+      ),
+    );
+  }, [albumDownload.trackedIds, downloadedMap, progressMap]);
 
   const handleSaveOfflinePress = async () => {
     bottomSheetModalRef.current?.dismiss();
@@ -626,10 +641,51 @@ export default function AlbumDetail() {
     }
   };
 
-  const shuffle = useQueue((store) => store.shuffle);
   const setShuffle = useQueue((store) => store.setShuffle);
-  const handleShufflePress = () => {
-    setShuffle(!shuffle);
+
+  const coverArtUri = data?.album?.coverArt
+    ? artworkUrl(data?.album?.coverArt)
+    : undefined;
+
+  const releaseTypeString =
+    data?.album?.releaseTypes && data.album.releaseTypes.length > 0
+      ? formatReleaseTypes(data.album.releaseTypes, t)
+      : data?.album?.isCompilation
+        ? t("app.albums.typeCompilation")
+        : t("app.albums.typeAlbum");
+
+  const yearString =
+    data?.album?.originalReleaseDate?.year || data?.album?.year || "";
+
+  const songCountString = t("app.shared.songCount", {
+    count: data?.album?.songCount ?? albumTracks?.length ?? 0,
+  });
+
+  const metadataString = useMemo(() => {
+    const parts = [
+      releaseTypeString,
+      yearString ? String(yearString) : null,
+      songCountString,
+    ].filter(Boolean);
+    return parts.join(" • ");
+  }, [releaseTypeString, yearString, songCountString]);
+
+  const handleShuffleAllPress = () => {
+    if (!albumTracks || albumTracks.length === 0) return;
+    setShuffle(true);
+    const shuffledTracks = [...albumTracks].sort(() => Math.random() - 0.5);
+    playTracks(shuffledTracks.map(childToTrack), 0, {
+      shuffleFromRandom: true,
+      source: albumSource,
+    });
+    if (data?.album) {
+      addRecentPlay({
+        id,
+        title: data.album.name,
+        type: "album",
+        coverArt: data.album.coverArt,
+      });
+    }
   };
 
   const album = data?.album;
@@ -765,37 +821,72 @@ export default function AlbumDetail() {
   };
 
   return (
-    <Box className="h-full w-full">
+    <Box className="h-full w-full bg-[#0A0A0C]">
+      {/* Dynamic blurred atmospheric backdrop */}
+      {coverArtUri ? (
+        <Image
+          source={{ uri: coverArtUri }}
+          style={[
+            StyleSheet.absoluteFill,
+            { opacity: 0.35, transform: [{ scale: 1.25 }] },
+          ]}
+          blurRadius={60}
+          contentFit="cover"
+          transition={400}
+        />
+      ) : null}
+      <LinearGradient
+        colors={[
+          "rgba(139, 92, 246, 0.15)",
+          "rgba(10, 10, 12, 0.75)",
+          "#0A0A0C",
+          "#0A0A0C",
+        ]}
+        locations={[0, 0.35, 0.7, 1]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+
       <AnimatedBox
-        className="w-full z-10 absolute top-0 left-0 right-0"
+        className="w-full z-20 absolute top-0 left-0 right-0"
         style={[headerStyle]}
       >
-        <LinearGradient colors={[topColor, black]}>
+        <Box className="bg-[#0A0A0C]/95 border-b border-white/[0.08]">
           <HStack
-            className="items-center justify-between pb-4 px-6 bg-black/25"
-            style={{ paddingTop: insets.top + (isWideLayout ? 0 : 16) }}
+            className="items-center justify-between pb-3 px-6"
+            style={{ paddingTop: insets.top + (isWideLayout ? 0 : 12) }}
           >
             <FadeOutScaleDown onPress={() => goBackOrHome(router)}>
-              <Box className="w-10 h-10 rounded-full bg-black/40 items-center justify-center">
-                <ArrowLeft size={24} color={white} />
+              <Box className="w-10 h-10 rounded-full bg-white/[0.08] items-center justify-center border border-white/[0.08]">
+                <ArrowLeft size={20} color={white} />
               </Box>
             </FadeOutScaleDown>
             <Heading
               numberOfLines={1}
-              className="text-white text-center font-bold truncate flex-1"
-              size="lg"
+              className="text-white text-center font-bold truncate flex-1 mx-3"
+              size="md"
             >
               {data?.album?.name}
             </Heading>
-            <Box className="w-10" />
+            <Box
+              className="w-10 h-10 rounded-full bg-white/[0.08] items-center justify-center border border-white/[0.08]"
+              testID="album-header-server-status"
+            >
+              <ServerStatusIndicator
+                size={20}
+                color={white}
+                icon="server"
+                disabled
+              />
+            </Box>
           </HStack>
-        </LinearGradient>
+        </Box>
       </AnimatedBox>
       <AnimatedLegendList
         recycleItems
         onScroll={scrollHandler}
         contentContainerStyle={{
-          paddingBottom: screenBottomPadding,
+          paddingBottom: screenBottomPadding + 24,
         }}
         data={isLoading ? loadingData(16) : discRows}
         keyExtractor={(item: AlbumListRow, index: number) =>
@@ -828,200 +919,218 @@ export default function AlbumDetail() {
               </HStack>
             );
           }
+          const trackWithCover =
+            item.track.coverArt || !data?.album?.coverArt
+              ? item.track
+              : { ...item.track, coverArt: data.album.coverArt };
           return (
             <TrackListItem
-              track={item.track}
+              track={trackWithCover}
               index={item.trackIndex}
               onPress={handleTrackPress}
-              className="px-6"
+              className="px-6 py-2"
               onPlayCallback={handleTrackPressCallback}
-              showCoverArt={false}
+              showCoverArt={true}
+              showIndex={false}
+              showDuration={true}
               disableFirstItemMargin={isMultiDisc}
             />
           );
         }}
         ListHeaderComponent={
-          <LinearGradient
-            colors={[topColor, black]}
-            locations={[0, 0.8]}
-            className="px-6"
-            style={{
-              paddingTop: insets.top,
-              paddingHorizontal: 24,
-            }}
-          >
-            <HStack className="mt-6 items-start justify-between">
+          <Box className="w-full">
+            {/* Top Navigation Row */}
+            <HStack
+              className="items-center justify-between px-6 mb-2"
+              style={{ paddingTop: insets.top + (isWideLayout ? 0 : 12) }}
+            >
               <FadeOutScaleDown
                 onPress={() => goBackOrHome(router)}
-                className="w-10 h-10 rounded-full bg-black/40 items-center justify-center"
+                className="w-10 h-10 rounded-full bg-white/[0.08] border border-white/[0.08] items-center justify-center"
+                testID="album-back-button"
               >
-                <ArrowLeft size={24} color={white} />
+                <ArrowLeft size={20} color={white} />
               </FadeOutScaleDown>
-              <AnimatedBox
-                style={artworkStyle}
-                className={
-                  isWideLayout
-                    ? "w-[45%] aspect-square"
-                    : "w-[70%] aspect-square"
-                }
+              <Box
+                className="w-10 h-10 rounded-full bg-white/[0.08] border border-white/[0.08] items-center justify-center"
+                testID="album-top-menu-button"
               >
+                <ServerStatusIndicator
+                  size={20}
+                  color={white}
+                  icon="server"
+                  disabled
+                />
+              </Box>
+            </HStack>
+
+            {/* Centered Album Artwork */}
+            <AnimatedBox
+              style={artworkStyle}
+              className="self-center items-center justify-center my-3"
+            >
+              <Box className="relative">
+                <Box
+                  pointerEvents="none"
+                  className="absolute -inset-2 rounded-3xl bg-purple-500/25 blur-lg"
+                />
                 <ImageWithFallback
-                  source={
-                    data?.album?.coverArt
-                      ? { uri: artworkUrl(data?.album?.coverArt) }
-                      : undefined
-                  }
-                  className="w-full h-full aspect-square rounded-md"
+                  source={coverArtUri ? { uri: coverArtUri } : undefined}
+                  className="w-60 h-60 aspect-square rounded-3xl border border-purple-500/30 overflow-hidden"
                   alt="Album cover"
                   fallback={
-                    <Box className="w-full h-full aspect-square rounded-md bg-primary-600 items-center justify-center">
-                      <Disc3 size={48} color={white} />
+                    <Box className="w-60 h-60 aspect-square rounded-3xl bg-zinc-900 border border-purple-500/20 items-center justify-center">
+                      <Disc3 size={64} color="#8B5CF6" />
                     </Box>
                   }
                 />
-              </AnimatedBox>
-              <Box className="w-10" />
-            </HStack>
-            <VStack>
-              <HStack className="mt-5 items-center">
-                <Heading numberOfLines={2} className="text-white" size="2xl">
-                  {data?.album?.name}
-                </Heading>
-              </HStack>
-              <HStack className="mt-4 items-center">
-                <ImageWithFallback
-                  source={
-                    data?.album?.artistId
-                      ? { uri: artworkUrl(data?.album?.artistId) }
-                      : undefined
+              </Box>
+            </AnimatedBox>
+
+            {/* Metadata and Actions */}
+            <Box className="px-6 mt-3">
+              <Heading
+                numberOfLines={2}
+                className="text-white text-2xl font-bold tracking-tight text-left"
+              >
+                {data?.album?.name}
+              </Heading>
+
+              {/* Release Metadata */}
+              <Text className="text-zinc-400 text-sm mt-1.5 mb-5 font-normal">
+                {metadataString}
+              </Text>
+
+              {/* 4 Action Buttons Row */}
+              <HStack className="items-center gap-x-3 mb-5">
+                <FadeOutScaleDown
+                  onPress={
+                    data?.album?.starred
+                      ? handleUnfavoritePress
+                      : handleFavoritePress
                   }
-                  className="w-8 h-8 rounded-full aspect-square"
-                  alt="Artist cover"
-                  fallback={
-                    <Box className="w-8 h-8 rounded-full bg-primary-600 items-center justify-center">
-                      <User size={16} color={white} />
-                    </Box>
-                  }
-                />
-                <Text className="ml-4 text-white text-md font-bold flex-1">
-                  {((data?.album?.artists?.length || 0) > 1 &&
-                    data?.album?.artists?.map((artist) => (
-                      <React.Fragment key={artist.id}>
-                        {artistReachable ? (
-                          <Link href={`/artists/${artist.id}`}>
-                            {artist.name}
-                          </Link>
-                        ) : (
-                          <Text>{artist.name}</Text>
-                        )}
-                        {artist.id ===
-                        data?.album?.artists?.[
-                          (data?.album?.artists?.length ?? 0) - 1
-                        ]?.id ? null : (
-                          <Text>, </Text>
-                        )}
-                      </React.Fragment>
-                    ))) ||
-                    (artistReachable && data?.album?.artistId ? (
-                      <Link href={`/artists/${data.album.artistId}`}>
-                        {data.album.displayArtist ||
-                          data.album.artist ||
-                          t("app.shared.unknownArtist")}
-                      </Link>
-                    ) : (
-                      <Text>
-                        {data?.album
-                          ? data.album.displayArtist ||
-                            data.album.artist ||
-                            t("app.shared.unknownArtist")
-                          : ""}
-                      </Text>
-                    ))}
-                </Text>
-              </HStack>
-              <HStack className="mt-2 items-center">
-                <Text className="text-primary-100">
-                  {data?.album?.releaseTypes &&
-                  data.album.releaseTypes.length > 0
-                    ? formatReleaseTypes(data.album.releaseTypes, t)
-                    : data?.album?.isCompilation
-                      ? t("app.albums.typeCompilation")
-                      : t("app.albums.typeAlbum")}{" "}
-                  ⦁{" "}
-                  {data?.album?.originalReleaseDate?.day &&
-                  data?.album.originalReleaseDate?.month &&
-                  data?.album.originalReleaseDate?.year
-                    ? format(
-                        parse(
-                          `${data?.album.originalReleaseDate?.day}/${data?.album.originalReleaseDate?.month}/${data?.album.originalReleaseDate?.year}`,
-                          "d/M/yyyy",
-                          new Date(),
-                        ),
-                        "dd MMM yyyy",
-                      )
-                    : data?.album?.year}
-                </Text>
-              </HStack>
-              <HStack className="mt-4 items-center justify-between">
-                <HStack className="items-center gap-x-4">
-                  <AnimatedHeart
-                    filled={!!data?.album?.starred}
-                    onPress={
-                      data?.album?.starred
-                        ? handleUnfavoritePress
-                        : handleFavoritePress
-                    }
+                  className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/[0.1] items-center justify-center active:bg-white/[0.12]"
+                  testID="album-favorite-button"
+                >
+                  <Heart
+                    size={20}
+                    color={data?.album?.starred ? "#8B5CF6" : "white"}
+                    fill={data?.album?.starred ? "#8B5CF6" : "none"}
                   />
-                  {capabilities.offlineDownload &&
-                    (albumDownload.isRemoving ? (
-                      <Box className="size-6 items-center justify-center">
-                        <Spinner size="small" color={gray400} />
+                </FadeOutScaleDown>
+
+                <FadeOutScaleDown
+                  onPress={
+                    albumDownload.status === "all"
+                      ? handleRemoveOfflinePress
+                      : handleSaveOfflinePress
+                  }
+                  disabled={!isOnline && albumDownload.status !== "all"}
+                  className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/[0.1] items-center justify-center active:bg-white/[0.12]"
+                  testID="album-download-button"
+                >
+                  {albumDownload.isRemoving ? (
+                    <Spinner size="small" color="#8B5CF6" />
+                  ) : albumDownload.status === "downloading" ? (
+                    <Box className="w-10 h-10 items-center justify-center">
+                      <Svg width={36} height={36} viewBox="0 0 36 36">
+                        <SvgCircle
+                          cx={18}
+                          cy={18}
+                          r={14}
+                          stroke="rgba(139,92,246,0.25)"
+                          strokeWidth={3}
+                          fill="transparent"
+                        />
+                        <SvgCircle
+                          cx={18}
+                          cy={18}
+                          r={14}
+                          stroke="#8B5CF6"
+                          strokeWidth={3}
+                          fill="transparent"
+                          strokeDasharray={87.96}
+                          strokeDashoffset={
+                            87.96 * (1 - albumDownloadPercent / 100)
+                          }
+                          strokeLinecap="round"
+                          transform="rotate(-90 18 18)"
+                        />
+                      </Svg>
+                      <Box className="absolute inset-0 items-center justify-center">
+                        <Text className="text-[#8B5CF6] font-bold text-[10px]">
+                          {albumDownloadPercent}%
+                        </Text>
                       </Box>
-                    ) : albumDownload.status === "downloading" ? (
-                      <Download size={24} color={gray400} />
-                    ) : albumDownload.status === "all" ? (
-                      <FadeOutScaleDown onPress={handleRemoveOfflinePress}>
-                        <DownloadedBadge size={24} />
-                      </FadeOutScaleDown>
-                    ) : (
-                      <FadeOutScaleDown
-                        onPress={handleSaveOfflinePress}
-                        disabled={!isOnline}
-                      >
-                        <Box className="size-6 rounded-full border-2 border-gray-200 items-center justify-center">
-                          <ArrowDown size={16} color={gray200} />
-                        </Box>
-                      </FadeOutScaleDown>
-                    ))}
-                  <FadeOutScaleDown
-                    testID="album-menu-button"
-                    onPress={handlePresentModalPress}
-                  >
-                    <EllipsisVertical color={white} />
-                  </FadeOutScaleDown>
-                </HStack>
-                <HStack className="items-center gap-x-4">
-                  <ShuffleToggle
-                    active={shuffle}
-                    onPress={handleShufflePress}
-                  />
-                  <PlayPauseButton
-                    isPlaying={isActiveSource && isPlaying}
-                    onPress={handlePlayPress}
-                    size={48}
-                    iconSize={24}
-                    color={white}
-                    className="bg-emerald-500"
-                    // Offline, an album whose detail is only cached has nothing
-                    // to play — pressing would leave the queue untouched.
-                    disabled={!isActiveSource && !hasPlayableTracks}
-                    testID="album-play-button"
-                  />
-                </HStack>
+                    </Box>
+                  ) : albumDownload.status === "all" ? (
+                    <DownloadedBadge size={22} />
+                  ) : (
+                    <Download size={20} color="white" />
+                  )}
+                </FadeOutScaleDown>
+
+                <FadeOutScaleDown
+                  onPress={handleAddToPlaylistPress}
+                  className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/[0.1] items-center justify-center active:bg-white/[0.12]"
+                  testID="album-add-playlist-button"
+                >
+                  <ListPlus size={20} color="white" />
+                </FadeOutScaleDown>
+
+                <FadeOutScaleDown
+                  onPress={handlePresentModalPress}
+                  className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/[0.1] items-center justify-center active:bg-white/[0.12]"
+                  testID="album-more-button"
+                >
+                  <EllipsisVertical size={20} color="white" />
+                </FadeOutScaleDown>
               </HStack>
-            </VStack>
+
+              {/* 2 Playback Buttons: Play All & Shuffle */}
+              <HStack className="items-center mb-6">
+                <FadeOutScaleDown
+                  onPress={handlePlayPress}
+                  disabled={!isActiveSource && !hasPlayableTracks}
+                  className="flex-1 mr-3 rounded-full overflow-hidden"
+                  testID="album-play-all-button"
+                >
+                  <LinearGradient
+                    colors={["#8B5CF6", "#7C3AED"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ borderRadius: 9999, overflow: "hidden" }}
+                    className="h-13 rounded-full flex-row items-center justify-center border border-purple-400/30 shadow-lg shadow-purple-500/40"
+                  >
+                    {isActiveSource && isPlaying ? (
+                      <CirclePause size={18} color="white" />
+                    ) : (
+                      <CirclePlay size={18} color="white" />
+                    )}
+                    <Text className="text-white font-bold text-base ml-2">
+                      {t("app.shared.playAll", { defaultValue: "Play All" })}
+                    </Text>
+                  </LinearGradient>
+                </FadeOutScaleDown>
+
+                <FadeOutScaleDown
+                  onPress={handleShuffleAllPress}
+                  disabled={!hasPlayableTracks}
+                  className="flex-1"
+                  testID="album-shuffle-button"
+                >
+                  <HStack className="h-13 rounded-full border border-purple-500/80 bg-purple-500/10 items-center justify-center active:bg-purple-500/20">
+                    <Shuffle size={18} color="white" />
+                    <Text className="text-white font-bold text-base ml-2">
+                      {t("app.shared.shuffle", { defaultValue: "Shuffle" })}
+                    </Text>
+                  </HStack>
+                </FadeOutScaleDown>
+              </HStack>
+            </Box>
+
             {error && <ErrorDisplay error={error} />}
-          </LinearGradient>
+          </Box>
         }
         ListFooterComponent={
           <VStack className="my-6">

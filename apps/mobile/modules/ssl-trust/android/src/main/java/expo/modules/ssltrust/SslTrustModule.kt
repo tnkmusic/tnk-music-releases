@@ -73,6 +73,15 @@ class SslTrustModule : Module() {
     AsyncFunction("getClientCertificates") {
       SslTrustStore.getClientCertificates()
     }
+
+    Function("getStorageEncryptionKey") {
+      val context = appContext.reactContext
+        ?: SslTrustStore.applicationContext()
+        ?: appContext.currentActivity?.applicationContext
+        ?: return@Function null
+      val key = StorageKeyManager.getOrCreateStorageKey(context)
+      if (key.isEmpty()) null else key
+    }
   }
 
   private fun installStatus(): Map<String, Any?> =

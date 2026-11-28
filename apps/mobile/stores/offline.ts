@@ -84,6 +84,10 @@ export type DownloadProgress = {
   status: DownloadStatus;
   progress: number; // 0-100
   error?: string;
+  downloadedBytes?: number;
+  totalBytes?: number;
+  speed?: number; // bytes/sec
+  estimatedRemainingSec?: number;
 };
 
 export interface OfflineStore {

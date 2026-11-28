@@ -14,18 +14,24 @@ export default function ArtistListItemSkeleton({
 }: ArtistListItemSkeletonProps) {
   return (
     <VStack
-      className={cn("gap-y-2", {
+      className={cn("gap-y-1.5", {
         "mt-6": layout === "vertical" && index === 0,
         "mt-4": layout === "vertical",
         "mx-6": layout === "vertical",
-        "mr-6": layout === "horizontal",
-        "w-32": layout === "horizontal",
+        "mr-4": layout === "horizontal",
+        "w-22 items-center": layout === "horizontal",
         "flex-row items-center": layout === "vertical",
       })}
     >
       <Box className="bg-primary-600 rounded-full">
         <Skeleton
-          className="w-32 h-32 aspect-square rounded-full items-center justify-center"
+          className={cn(
+            "aspect-square rounded-full items-center justify-center",
+            {
+              "w-22 h-22": layout === "horizontal",
+              "w-32 h-32": layout === "vertical",
+            },
+          )}
           variant="rounded"
           startColor="bg-primary-400"
           speed={4}

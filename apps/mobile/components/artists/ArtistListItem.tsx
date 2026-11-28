@@ -1,7 +1,6 @@
 import User from "lucide-react-native/dist/esm/icons/user.mjs";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import { Box } from "@/components/ui/box";
@@ -30,7 +29,6 @@ function ArtistListItem({
   className = "",
 }: ArtistListItemProps) {
   const { t } = useTranslation();
-  const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
   const isReachableOffline = useIsDetailCached(["artist", artist.id]);
   // ArtistDetail also renders offline from downloaded album collections
   // (useOfflineArtist), so an extended-offline library keeps its artist rows
@@ -44,53 +42,65 @@ function ArtistListItem({
         "mt-0": layout === "vertical" && index === 0,
         "pt-4": layout === "vertical" && index !== 0,
         "px-6": layout === "vertical",
-        "mr-6": layout === "horizontal",
+        "mr-4": layout === "horizontal",
       })}
     >
       <VStack
-        className={cn("gap-y-2", {
-          "w-32": layout === "horizontal",
+        className={cn("gap-y-1.5", {
+          "w-22 items-center": layout === "horizontal",
           "flex-row items-center": layout === "vertical",
         })}
       >
         <ImageWithFallback
           source={
-            artist.coverArt ? { uri: artworkUrl(artist.coverArt) } : undefined
+            artist.coverArt
+              ? {
+                  uri: artworkUrl(
+                    artist.coverArt,
+                    layout === "vertical" ? 200 : 180,
+                  ),
+                }
+              : undefined
           }
-          className={cn("rounded-full aspect-square", {
-            "w-32 h-32": layout === "horizontal",
+          className={cn("rounded-full aspect-square overflow-hidden", {
+            "w-22 h-22": layout === "horizontal",
             "w-24 h-24": layout === "vertical",
           })}
           alt={t("app.artists.coverAlt")}
           fallback={
             <Box
               className={cn(
-                "rounded-full bg-primary-600 items-center justify-center aspect-square",
+                "rounded-full bg-purple-950/60 border border-purple-500/20 items-center justify-center aspect-square",
                 {
-                  "w-32 h-32": layout === "horizontal",
+                  "w-22 h-22": layout === "horizontal",
                   "w-24 h-24": layout === "vertical",
                 },
               )}
             >
-              <User size={48} color={white} />
+              <User size={layout === "horizontal" ? 28 : 48} color="#A78BFA" />
             </Box>
           }
         />
         <VStack
           className={cn({
+            "items-center w-full mt-1": layout === "horizontal",
             "flex-col ml-4 flex-1": layout === "vertical",
           })}
         >
           <Heading
             size={layout === "horizontal" ? "sm" : "lg"}
-            className="text-white"
+            className={cn("text-white", {
+              "text-center text-xs font-semibold": layout === "horizontal",
+            })}
             numberOfLines={1}
           >
             {artist.name}
           </Heading>
-          <Text numberOfLines={2} className="text-md text-primary-100">
-            {t("app.artists.label")}
-          </Text>
+          {layout === "vertical" && (
+            <Text numberOfLines={2} className="text-md text-primary-100">
+              {t("app.artists.label")}
+            </Text>
+          )}
         </VStack>
       </VStack>
     </FadeOutScaleDown>

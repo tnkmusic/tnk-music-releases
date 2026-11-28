@@ -64,10 +64,10 @@ final class SslTrustURLProtocol: URLProtocol, URLSessionDataDelegate {
       return
     }
     let host = challenge.protectionSpace.host
-    if SslTrustStore.shared.isTrusted(host: host),
-      let leaf = leafCertificate(trust),
-      SslTrustStore.shared.isFingerprintTrusted(
-        SslTrustStore.fingerprint(for: leaf))
+    if let leaf = leafCertificate(trust),
+      SslTrustStore.shared.isTrustedForHost(
+        host: host,
+        fingerprint: SslTrustStore.fingerprint(for: leaf))
     {
       completionHandler(.useCredential, URLCredential(trust: trust))
     } else {

@@ -50,17 +50,26 @@ import { initSslTrust, refreshSslProxyOnForeground } from "@/services/sslTrust";
 import { applyStartupLocale } from "@/services/startupHydration";
 import { runStorageScopeMigration } from "@/services/storageScopeMigration";
 import { initWidget } from "@/services/widget";
-import useApp from "@/stores/app";
+import useApp, { useAppBase } from "@/stores/app";
 import { useAuthBase } from "@/stores/auth";
 import { logError } from "@/utils/log";
+
+const isCrashReportingAllowed = (): boolean => {
+  try {
+    return useAppBase.getState().crashReportingEnabled === true;
+  } catch {
+    return false;
+  }
+};
 
 sentryInit({
   dsn: "https://fdd67c7590ff4b680308d9dae6640460@o4511401546285056.ingest.de.sentry.io/4511401549758544",
 
-  // Report from every non-dev build — preview and production — so issues are
-  // caught during QA, not only after release. Tagged by `environment` so the
-  // two can be filtered apart in Sentry.
-  enabled: !__DEV__ && process.env.EXPO_PUBLIC_ENV !== "development",
+  // Report only when explicitly enabled by user preference in non-dev builds.
+  enabled:
+    !__DEV__ &&
+    process.env.EXPO_PUBLIC_ENV !== "development" &&
+    isCrashReportingAllowed(),
   environment: process.env.EXPO_PUBLIC_ENV ?? "development",
 
   // Tie events to the shipped binary so uploaded source maps / dSYMs resolve
@@ -82,9 +91,8 @@ sentryInit({
   }+${Application.nativeBuildVersion ?? "0"}`,
   dist: Application.nativeBuildVersion ?? undefined,
 
-  // Adds more context data to events (IP address, cookies, user, etc.)
-  // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
-  sendDefaultPii: true,
+  // Strict privacy: do not send default PII (IP addresses, cookies, user identifiers)
+  sendDefaultPii: false,
 
   // Enable structured logs (Sentry.logger.*) for diagnostic, non-Issue state.
   enableLogs: true,

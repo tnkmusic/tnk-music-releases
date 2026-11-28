@@ -34,14 +34,14 @@ export default function ConfirmActionDialog({
   return (
     <AlertDialog isOpen={isOpen} onClose={onClose} size="md">
       <AlertDialogBackdrop />
-      <AlertDialogContent className="bg-primary-800 border-primary-400">
+      <AlertDialogContent className="bg-[#14131A] border border-white/10 rounded-2xl">
         <AlertDialogHeader>
           <Heading className="text-white font-bold" size="md">
             {title}
           </Heading>
         </AlertDialogHeader>
         <AlertDialogBody className="mt-3 mb-4">
-          <Text className="text-primary-50" size="sm">
+          <Text className="text-zinc-300" size="sm">
             {description}
           </Text>
         </AlertDialogBody>
@@ -49,9 +49,9 @@ export default function ConfirmActionDialog({
           {cancelLabel != null && (
             <FadeOutScaleDown
               onPress={onClose}
-              className="items-center justify-center py-3 px-8 border border-white rounded-full mr-4"
+              className="items-center justify-center py-2.5 px-6 border border-white/20 rounded-full mr-3"
             >
-              <Text className="text-white font-bold text-lg">
+              <Text className="text-white font-bold text-base">
                 {cancelLabel}
               </Text>
             </FadeOutScaleDown>
@@ -59,14 +59,14 @@ export default function ConfirmActionDialog({
           <FadeOutScaleDown
             onPress={onConfirm}
             className={cn(
-              "items-center justify-center py-3 px-8 border rounded-full",
+              "items-center justify-center py-2.5 px-6 border rounded-full",
               confirmVariant === "danger"
                 ? "border-red-500 bg-red-500"
-                : "border-emerald-500 bg-emerald-500",
-              cancelLabel != null && "ml-4",
+                : "border-purple-500 bg-purple-500",
+              cancelLabel != null && "ml-3",
             )}
           >
-            <Text className="text-primary-800 font-bold text-lg">
+            <Text className="text-white font-bold text-base">
               {confirmLabel}
             </Text>
           </FadeOutScaleDown>

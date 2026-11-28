@@ -33,7 +33,7 @@ function ArtistAlbumsSection({
     <HomeSection
       title={artist?.name ?? ""}
       subtitle={t("app.home.moreFrom")}
-      imageUrl={artist?.coverArt ? artworkUrl(artist.coverArt) : undefined}
+      imageUrl={artist?.coverArt ? artworkUrl(artist.coverArt, 120) : undefined}
       seeAllHref={
         artist?.id
           ? { pathname: "/artists/[id]", params: { id: artist.id } }

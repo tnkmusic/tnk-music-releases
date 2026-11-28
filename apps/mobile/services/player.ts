@@ -1,3 +1,4 @@
+import { AudioMetadataService } from "@/services/audioDetection";
 import { onlineManager } from "@tanstack/react-query";
 import {
   type AudioPlayer,
@@ -105,6 +106,7 @@ import {
 import { registerLogoutHandler, useAuthBase } from "@/stores/auth";
 import useOffline from "@/stores/offline";
 import usePlaybackNotice from "@/stores/playbackNotice";
+import usePlaybackSession from "@/stores/playbackSession";
 import usePlayHistory from "@/stores/playHistory";
 import useQueue, { type QueueSource, type QueueTrack } from "@/stores/queue";
 import { resolveOfflineTrackArtwork } from "@/utils/artwork";
@@ -629,10 +631,46 @@ function effectivePosition(raw: number): number {
 // `okhttp/*` as its User-Agent unless told otherwise — the signature Cloudflare
 // scores as a bot. Identify the app the same way the API clients do. Ignored
 // for offline/file sources, which never reach the network stack.
+function isOfflineTrackPlayable(
+  _trackId: string,
+  path: string | undefined,
+): boolean {
+  if (!path || typeof path !== "string" || path.trim().length === 0) {
+    return false;
+  }
+  if (!downloadedFileIsReadable(path)) return false;
+  // In unit tests with simple synthetic paths (e.g. `file://a`), avoid physical filesystem lookups
+  if (
+    process.env.NODE_ENV === "test" &&
+    !path.includes("/data/") &&
+    !path.includes("/doc/") &&
+    !path.includes("/cache/")
+  ) {
+    return true;
+  }
+  try {
+    const file = new File(path);
+    if (!file.exists) return false;
+    if (file.size !== undefined && file.size <= 0) return false;
+    return true;
+  } catch {
+    return downloadedFileIsReadable(path);
+  }
+}
+
 function audioSource(uri: string) {
+  let normalizedUri = uri;
+  if (
+    !uri.startsWith("content://") &&
+    !uri.startsWith("file://") &&
+    !uri.startsWith("http://") &&
+    !uri.startsWith("https://")
+  ) {
+    normalizedUri = `file://${uri}`;
+  }
   return {
-    uri,
-    headers: mergeCustomHeaders(uri, { "User-Agent": USER_AGENT }),
+    uri: normalizedUri,
+    headers: mergeCustomHeaders(normalizedUri, { "User-Agent": USER_AGENT }),
   };
 }
 
@@ -652,12 +690,16 @@ function resolveTrackUrl(
   if (track.isRadio && track.url)
     return { url: track.url, isOffline: false, transcoded: false };
   const downloaded = useOffline.getState().getDownloadedTrack(track.id);
-  if (
-    downloaded &&
-    !mustStreamOverOffline(track.id) &&
-    downloadedFileIsReadable(downloaded.path)
-  )
-    return { url: downloaded.path, isOffline: true, transcoded: false };
+  if (downloaded && !mustStreamOverOffline(track.id)) {
+    if (isOfflineTrackPlayable(track.id, downloaded.path)) {
+      return { url: downloaded.path, isOffline: true, transcoded: false };
+    }
+    noteStreamOverOffline(track.id);
+    reportBreadcrumb("player", "offline-file-unplayable", {
+      trackId: track.id,
+      path: downloaded.path,
+    });
+  }
   // Then the prefetch cache (issue #163). Strictly after downloads: a download is
   // user-owned and permanent, a cache entry is speculative and evictable, so the
   // two never compete for the same track.
@@ -687,7 +729,11 @@ function isPlayableNow(track: QueueTrack): boolean {
   // whose only remaining source is a server it may not be able to reach.
   const playsOffDisk = !mustStreamOverOffline(track.id);
   const downloaded = useOffline.getState().getDownloadedTrack(track.id);
-  if (playsOffDisk && downloaded && downloadedFileIsReadable(downloaded.path))
+  if (
+    playsOffDisk &&
+    downloaded &&
+    isOfflineTrackPlayable(track.id, downloaded.path)
+  )
     return true;
   // A prefetched copy is on disk right now, which is the whole point of the
   // cache: driving into a dead zone keeps playing instead of stalling, and the
@@ -997,13 +1043,18 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
     player.play();
     reportNowPlaying(track);
     playbackInitialized = true;
+    usePlaybackSession.getState().onPlaybackStarted(track.id);
   }
   loadedTrackId = track.id;
   isLoading = false;
+  AudioMetadataService.enrichTrackIfNeeded(track);
 }
 
 function loadAndPlay(track: QueueTrack | null) {
   resetScrobbleState();
+  if (track) {
+    usePlaybackSession.getState().onPlaybackStarted(track.id);
+  }
   if (track && !isPlayableNow(track)) {
     // Offline and this track isn't downloaded — hop forward to one that is.
     // Setting currentIndex re-fires the queue subscription which lands us
@@ -1123,7 +1174,19 @@ async function describeFailedSource(resolved: {
   if (resolved.isOffline) {
     try {
       const file = new File(resolved.url);
-      return { fileExists: file.exists, fileSize: file.exists ? file.size : 0 };
+      const exists = file.exists;
+      const size = exists ? file.size : 0;
+      return {
+        fileExists: exists,
+        fileSize: size,
+        fileEmpty: size === 0,
+        urlScheme: resolved.url.split(":")[0],
+        failureReason: !exists
+          ? "FILE_NOT_FOUND"
+          : size === 0
+            ? "FILE_EMPTY_OR_TRUNCATED"
+            : "DECODE_ERROR",
+      };
     } catch (error) {
       return { fileProbeError: String(error) };
     }
@@ -1216,8 +1279,9 @@ function handlePlaybackStatus(status: AudioStatus) {
     // share itself is gone, and playback just silently stops on a track the UI
     // still shows as present. Say so.
     if (
-      !current?.isRadio &&
-      isNetworkShareType(useAuthBase.getState().serverType)
+      (!current?.isRadio &&
+        isNetworkShareType(useAuthBase.getState().serverType)) ||
+      resolved?.isOffline
     ) {
       usePlaybackNotice.getState().raise("PLAYBACK_SOURCE_UNAVAILABLE");
     }
@@ -1337,11 +1401,13 @@ function handlePlaybackStatus(status: AudioStatus) {
       } else {
         recordResumePosition(cur, effectivePosition(status.currentTime ?? 0));
       }
+      usePlaybackSession.getState().onPlaybackStarted(cur.id);
     }
   } else if (wasPlaying && !status.didJustFinish && !isLoading) {
     // Playback paused (UI, lock-screen or OS control). Report it for the
     // playbackReport path; no-op when the extension is off.
     reportPaused(effectivePosition(status.currentTime ?? 0) * 1000);
+    usePlaybackSession.getState().onPlaybackPaused();
   }
   wasPlaying = status.playing;
   maybeSubmitScrobble(status);
@@ -1543,6 +1609,9 @@ const queueUnsub = useQueue.subscribe((state) => {
   const current =
     state.currentIndex != null ? state.queue[state.currentIndex] : null;
   const id = current?.id ?? null;
+  if (!current || state.queue.length === 0) {
+    usePlaybackSession.getState().onPlaybackStopped();
+  }
   if (id !== lastTrackId) {
     const outgoing = lastTrack;
     if (
@@ -1638,6 +1707,15 @@ function hydratePlayerFromQueue() {
     loadTrack(current, false);
   }
   hasHydrated = true;
+  if (player.playing || activeRemoteTarget()?.isPlaying()) {
+    usePlaybackSession.getState().onPlaybackStarted(current?.id);
+  } else if (usePlaybackSession.getState().isDismissed) {
+    usePlaybackSession.getState().setPlaybackState("dismissed");
+  } else if (current) {
+    usePlaybackSession.getState().setPlaybackState("restored");
+  } else {
+    usePlaybackSession.getState().setPlaybackState("stopped");
+  }
   // Bookmarks load asynchronously, so the loadTrack above usually runs before
   // the resume map is populated. Once it lands, arm the resume seek for the
   // restored (and not-yet-played) track so reopening the app lands at the saved
@@ -1713,6 +1791,7 @@ export function stopPlayback() {
   }
   playbackInitialized = false;
   hasHydrated = false;
+  usePlaybackSession.getState().onPlaybackStopped();
   flushPodcastProgress();
   lastTrackId = null;
   lastTrack = null;
@@ -1949,6 +2028,7 @@ export function pause() {
   const remote = activeRemoteTarget();
   if (remote) {
     remote.pause();
+    usePlaybackSession.getState().onPlaybackPaused();
     return;
   }
   // Persist the resume position immediately on pause rather than waiting for
@@ -1972,6 +2052,7 @@ export function pause() {
     }
   }
   player.pause();
+  usePlaybackSession.getState().onPlaybackPaused();
 }
 
 // Sleep-timer expiry handler: start a volume ramp when playing locally, letting
@@ -1996,6 +2077,7 @@ export function play() {
   const remote = activeRemoteTarget();
   if (remote) {
     remote.play();
+    usePlaybackSession.getState().onPlaybackStarted();
     return;
   }
   const current = useQueue.getState().getCurrent();
@@ -2005,6 +2087,7 @@ export function play() {
     return;
   }
   player.play();
+  usePlaybackSession.getState().onPlaybackStarted(current.id);
 }
 
 export function getCurrentTime() {

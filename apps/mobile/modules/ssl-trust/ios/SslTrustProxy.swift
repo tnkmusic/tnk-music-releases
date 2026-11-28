@@ -204,10 +204,10 @@ final class SslTrustProxy {
           }
         }()
         let ok =
-          SslTrustStore.shared.isTrusted(host: host)
-          && leaf.map {
-            SslTrustStore.shared.isFingerprintTrusted(
-              SslTrustStore.fingerprint(for: $0))
+          leaf.map {
+            SslTrustStore.shared.isTrustedForHost(
+              host: host,
+              fingerprint: SslTrustStore.fingerprint(for: $0))
           } ?? false
         complete(ok)
       },

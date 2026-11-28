@@ -40,10 +40,18 @@ async function clearAllDownloads(onProgress?: DeleteProgress) {
   }
 }
 
-// The remove actions alone, for a screen that must not subscribe to the store.
+// The remove and queue control actions, for screens that must not subscribe to the whole store.
 export const useDownloadActions = () => ({
   removeDownloadedTrack,
   clearAllDownloads,
+  pauseAll: () => offlineDownloadService.pauseAll(),
+  resumeAll: () => offlineDownloadService.resumeAll(),
+  cancelAll: () => offlineDownloadService.cancelAll(),
+  retryFailed: () => offlineDownloadService.retryFailed(),
+  pauseTrack: (trackId: string) => offlineDownloadService.pauseTrack(trackId),
+  resumeTrack: (trackId: string) => offlineDownloadService.resumeTrack(trackId),
+  cancelTrack: (trackId: string) => offlineDownloadService.cancelTrack(trackId),
+  isQueuePaused: () => offlineDownloadService.isQueuePaused(),
 });
 
 // Aggregate manager hook for screens/providers that need several actions at

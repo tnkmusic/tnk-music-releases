@@ -3,6 +3,8 @@ import {
   BAR_PITCH,
   BAR_WIDTH,
   barCountForWidth,
+  buildMirroredPlaceholder,
+  buildMirroredWaveform,
   buildPlaceholderPath,
   buildWaveformPath,
   WAVEFORM_HEIGHT,
@@ -129,5 +131,42 @@ describe("buildPlaceholderPath", () => {
       expect(h).toBeGreaterThan(0);
       expect(h).toBeCloseTo(heights[0], 5);
     }
+  });
+});
+
+describe("buildMirroredWaveform", () => {
+  it("draws matching count of upper bars and reflection bars", () => {
+    const peaks = peaksOf(Array.from({ length: 1024 }, (_, i) => i % 256));
+    const result = buildMirroredWaveform(peaks, 312);
+    const upperBars = parseBars(result.upperPath);
+    const reflectionBars = parseBars(result.reflectionPath);
+    expect(upperBars).toHaveLength(barCountForWidth(312));
+    expect(reflectionBars).toHaveLength(upperBars.length);
+    expect(result.barsData).toHaveLength(barCountForWidth(312));
+    expect(result.barsData[0].topH).toBeGreaterThan(0);
+    expect(result.barsData[0].bottomH).toBeGreaterThan(0);
+  });
+
+  it("keeps reflection bars shorter than upper bars", () => {
+    const peaks = peaksOf(new Array(1024).fill(200));
+    const result = buildMirroredWaveform(peaks, 312);
+    const upperBars = parseBars(result.upperPath);
+    const reflectionBars = parseBars(result.reflectionPath);
+    const upperHeight = Math.abs(upperBars[0].top - upperBars[0].bottom);
+    const reflectionHeight = Math.abs(
+      reflectionBars[0].top - reflectionBars[0].bottom,
+    );
+    expect(reflectionHeight).toBeLessThan(upperHeight);
+  });
+
+  it("draws mirrored placeholder matching bar count", () => {
+    const placeholder = buildMirroredPlaceholder(312);
+    expect(parseBars(placeholder.upperPath)).toHaveLength(
+      barCountForWidth(312),
+    );
+    expect(parseBars(placeholder.reflectionPath)).toHaveLength(
+      barCountForWidth(312),
+    );
+    expect(placeholder.barsData).toHaveLength(barCountForWidth(312));
   });
 });

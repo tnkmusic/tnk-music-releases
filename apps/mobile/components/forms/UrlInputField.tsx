@@ -1,4 +1,5 @@
 import ChevronsUpDown from "lucide-react-native/dist/esm/icons/chevrons-up-down.mjs";
+import ShieldAlert from "lucide-react-native/dist/esm/icons/shield-alert.mjs";
 import { InputField, InputSlot } from "@/components/ui/input";
 import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
@@ -76,11 +77,31 @@ export default function UrlInputField({
             onPress={toggleProtocol}
             className="pr-2 flex-row items-center gap-0.5"
           >
-            <Text className="text-white text-md">{protocol}</Text>
-            <ChevronsUpDown size={13} color="white" style={{ opacity: 0.8 }} />
+            <Text
+              className={
+                protocol === "http://"
+                  ? "text-amber-400 font-semibold text-md"
+                  : "text-white text-md"
+              }
+            >
+              {protocol}
+            </Text>
+            <ChevronsUpDown
+              size={13}
+              color={protocol === "http://" ? "#F59E0B" : "white"}
+              style={{ opacity: 0.8 }}
+            />
           </Pressable>
         ) : (
-          <Text className="text-white text-md pr-2">{protocol}</Text>
+          <Text
+            className={
+              protocol === "http://"
+                ? "text-amber-400 font-semibold text-md pr-2"
+                : "text-white text-md pr-2"
+            }
+          >
+            {protocol}
+          </Text>
         )}
       </InputSlot>
       {/* No keyboardType="url": its Android textUri inputType hides the text caret on some keyboards */}
@@ -98,6 +119,11 @@ export default function UrlInputField({
         autoCapitalize="none"
         autoCorrect={false}
       />
+      {protocol === "http://" && (
+        <InputSlot className="pr-1">
+          <ShieldAlert size={16} color="#F59E0B" />
+        </InputSlot>
+      )}
     </>
   );
 }

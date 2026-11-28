@@ -30,4 +30,5 @@ function nativeApplicationVersion(): string {
   }
 }
 
-export const USER_AGENT = `Wavio/${nativeApplicationVersion()}`;
+const clientName = process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music";
+export const USER_AGENT = `${clientName}/${nativeApplicationVersion()}`;

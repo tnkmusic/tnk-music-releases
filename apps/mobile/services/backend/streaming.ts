@@ -31,7 +31,9 @@ import { getTranscodeInfo, type TranscodeInfo } from "@/utils/audioQuality";
 
 const navidromeSubsonicApiVersion =
   process.env.EXPO_PUBLIC_OPENSUBSONIC_API_VERSION || "";
-const navidromeClient = process.env.EXPO_PUBLIC_CLIENT_NAME || "";
+const navidromeClient = encodeURIComponent(
+  process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music",
+);
 
 function isJellyfin(): boolean {
   return useAuthBase.getState().serverType === "jellyfin";

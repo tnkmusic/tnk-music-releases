@@ -63,8 +63,11 @@ export function mapBaseItemToChild(item: BaseItemDto): Child {
     contentType: audioStream?.Codec
       ? `audio/${audioStream.Codec.toLowerCase()}`
       : undefined,
+    codec: audioStream?.Codec,
+    profile: audioStream?.Profile,
     bitRate: bitRateBps ? Math.round(bitRateBps / 1000) : undefined,
     samplingRate: audioStream?.SampleRate,
+    bitDepth: audioStream?.BitDepth,
     channelCount: audioStream?.Channels,
     size: source?.Size,
     path: source?.Path ?? item.Path,

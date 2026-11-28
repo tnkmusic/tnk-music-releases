@@ -1,4 +1,5 @@
 import { setTag, setUser } from "@sentry/react-native";
+import useApp from "@/stores/app";
 import { currentAuthScope, useAuthBase } from "@/stores/auth";
 
 // Attribute Sentry events to the active (server, user) scope and backend, so an
@@ -37,6 +38,10 @@ function applyScope(state: ReturnType<typeof useAuthBase.getState>): void {
  * start; returns an unsubscribe.
  */
 export function initSentryScope(): () => void {
+  if (!useApp.getState().crashReportingEnabled) {
+    setUser(null);
+    return () => {};
+  }
   applyScope(useAuthBase.getState());
   return useAuthBase.subscribe(applyScope);
 }

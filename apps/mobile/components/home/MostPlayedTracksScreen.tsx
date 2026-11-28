@@ -41,8 +41,8 @@ import { goBackOrHome } from "@/utils/navigation";
 const AnimatedBox = Animated.createAnimatedComponent(Box);
 
 export default function MostPlayedTracksScreen() {
-  const [emerald500, white] = Uniwind.getCSSVariable([
-    "--color-emerald-500",
+  const [purple500, white] = Uniwind.getCSSVariable([
+    "--color-purple-500",
     "--color-white",
   ]) as string[];
   const { t } = useTranslation();
@@ -102,7 +102,10 @@ export default function MostPlayedTracksScreen() {
         className="w-full z-10 absolute top-0 left-0 right-0"
         style={[headerStyle]}
       >
-        <LinearGradient colors={["#000", emerald500]} locations={[0, 0.7]}>
+        <LinearGradient
+          colors={["#000", purple500 ?? "#8B5CF6"]}
+          locations={[0, 0.7]}
+        >
           <HStack
             className="items-center justify-between pb-4 px-6 bg-black/25"
             style={{ paddingTop: insets.top + 16 }}
@@ -143,7 +146,7 @@ export default function MostPlayedTracksScreen() {
         ListHeaderComponent={
           <>
             <LinearGradient
-              colors={[emerald500, "#000000"]}
+              colors={[purple500 ?? "#8B5CF6", "#000000"]}
               className="h-48"
               style={{ height: 192 }}
             >
@@ -188,7 +191,7 @@ export default function MostPlayedTracksScreen() {
                     size={48}
                     iconSize={24}
                     color={white}
-                    className="bg-emerald-500"
+                    className="bg-purple-500"
                     disabled={!isPlayingFromList && !hasPlayableTracks}
                   />
                 </HStack>

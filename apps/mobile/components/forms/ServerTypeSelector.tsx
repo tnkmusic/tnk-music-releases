@@ -123,7 +123,7 @@ export default function ServerTypeSelector({
               >
                 <HStack
                   className={`items-center rounded-md bg-primary-600 border-2 py-3 px-3 gap-x-3 ${
-                    tile.selected ? "border-emerald-500" : "border-primary-600"
+                    tile.selected ? "border-purple-500" : "border-primary-600"
                   }`}
                 >
                   {tile.icon}
@@ -157,12 +157,12 @@ export default function ServerTypeSelector({
                   className={`items-center justify-center py-3 px-2 ${
                     first ? "rounded-l-md" : ""
                   } ${last ? "rounded-r-md" : ""} ${
-                    active ? "bg-emerald-500" : ""
+                    active ? "bg-purple-500" : ""
                   }`}
                 >
                   <Text
                     className={`text-sm font-bold ${
-                      active ? "text-primary-800" : "text-primary-100"
+                      active ? "text-white" : "text-primary-100"
                     }`}
                     numberOfLines={1}
                   >

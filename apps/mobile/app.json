@@ -1,19 +1,21 @@
 {
   "expo": {
-    "name": "Wavio",
-    "slug": "wavio",
+    "name": "TnK Music",
+    "slug": "tnk-music",
     "version": "1.4.0",
     "orientation": "default",
-    "icon": "./assets/images/splash-icon-dark.png",
-    "scheme": "wavio",
+    "icon": "./assets/images/icon.png",
+    "scheme": "tnk-music",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#000000",
     "ios": {
-      "bundleIdentifier": "com.jmercier.wavio",
+      "bundleIdentifier": "com.tnk.music",
       "supportsTablet": true,
       "requireFullScreen": true,
       "infoPlist": {
-        "UIBackgroundModes": ["audio"],
+        "UIBackgroundModes": [
+          "audio"
+        ],
         "AppStoreID": "",
         "NSLocalNetworkUsageDescription": "Allow $(PRODUCT_NAME) to reach music servers and network shares on your local network."
       },
@@ -28,12 +30,16 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
-      "package": "com.jmercier.wavio",
+      "allowBackup": false,
+      "package": "com.tnk.music",
+      "versionCode": 1,
       "permissions": [
         "android.permission.WAKE_LOCK",
         "android.permission.CHANGE_WIFI_MULTICAST_STATE"
       ],
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"]
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -58,7 +64,7 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true,
+            "usesCleartextTraffic": false,
             "minSdkVersion": 26,
             "compileSdkVersion": 36,
             "targetSdkVersion": 36
@@ -75,7 +81,9 @@
           "photosPermission": "Allow $(PRODUCT_NAME) to access your files.",
           "savePhotosPermission": "Allow $(PRODUCT_NAME) to save files.",
           "isAccessMediaLocationEnabled": false,
-          "granularPermissions": ["audio"]
+          "granularPermissions": [
+            "audio"
+          ]
         }
       ],
       [
@@ -95,7 +103,12 @@
         }
       ],
       "./plugins/withCastOptions",
-      "react-native-google-cast",
+      [
+        "react-native-google-cast",
+        {
+          "androidPlayServicesCastFrameworkVersion": "22.0.0"
+        }
+      ],
       "./plugins/withAndroidAuto",
       "./plugins/withWidgets",
       "./plugins/withShortcuts",
@@ -104,6 +117,8 @@
       "./plugins/withSslTrust",
       "./plugins/withInstallApkPermission",
       "./plugins/withProfileable",
+      "./plugins/withReleaseSecurity",
+      "./plugins/withBackupRules",
       [
         "@sentry/react-native/expo",
         {
@@ -115,6 +130,7 @@
           }
         }
       ],
+      "./plugins/withSentryBuildRules",
       [
         "expo-status-bar",
         {
@@ -140,9 +156,15 @@
         "origin": false
       },
       "eas": {
-        "projectId": "6ae6a279-7d36-49e3-af38-fb5d007e3826"
+        "projectId": "4f0a16eb-ced5-4cd6-a95f-b6b71bbb9018"
+      },
+      "expo-navigation-bar": {
+        "style": "light"
+      },
+      "expo-status-bar": {
+        "style": "light"
       }
     },
-    "owner": "jmercier"
+    "owner": "tnkmusic"
   }
 }

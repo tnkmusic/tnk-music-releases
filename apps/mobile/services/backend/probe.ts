@@ -26,7 +26,7 @@ import { useAuthBase } from "@/stores/auth";
 
 const openSubsonicApiVersion =
   process.env.EXPO_PUBLIC_OPENSUBSONIC_API_VERSION || "";
-const clientName = process.env.EXPO_PUBLIC_CLIENT_NAME || "Wavio";
+const clientName = process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music";
 
 // Deadline for a single candidate. Kept well under the axios instances' 15s
 // timeout so reachability is decided quickly rather than waiting on a real query.

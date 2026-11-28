@@ -13,8 +13,8 @@ import { formatSeconds } from "@/utils/date";
 import { cn } from "@/utils/tailwind";
 
 // Matches the player background gradient's bottom color so the edge fades blend
-// into it (the player bg ends at #191A1F).
-const PLAYER_BG_BOTTOM = "#191A1F";
+// into it (the player bg ends at #080808).
+const PLAYER_BG_BOTTOM = "#080808";
 
 // The row height is reserved even when there are no bookmarks so the flex-1
 // cover art above keeps a constant size instead of resizing as bookmarks
@@ -31,9 +31,11 @@ export default function PlayerBookmarks() {
   // subscribing — keeps the hook list fixed regardless of render path.
   const { removeBookmark } = useBookmarks.getState();
 
+  if (!hasBookmarks) return null;
+
   return (
     <Box
-      className={cn("relative -mx-6", isTwoColumn ? "mt-2" : "mt-6")}
+      className={cn("relative -mx-6", isTwoColumn ? "mt-2" : "mt-4")}
       style={{ height: BOOKMARK_ROW_HEIGHT }}
     >
       {hasBookmarks && (
@@ -51,7 +53,7 @@ export default function PlayerBookmarks() {
                   onLongPress={() => removeBookmark(track.id, position)}
                 >
                   <Badge className="rounded-full bg-primary-500 px-3 py-1 flex-row items-center gap-x-1">
-                    <Bookmark size={12} color="#10b981" fill="#10b981" />
+                    <Bookmark size={12} color="#8B5CF6" fill="#8B5CF6" />
                     <BadgeText className="normal-case text-md text-white">
                       {formatSeconds(position)}
                     </BadgeText>

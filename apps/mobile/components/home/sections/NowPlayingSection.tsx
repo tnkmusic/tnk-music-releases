@@ -1,7 +1,6 @@
 import AudioLines from "lucide-react-native/dist/esm/icons/audio-lines.mjs";
 import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import { useSectionEnabled } from "@/components/home/enabledSections";
 import HomeSection from "@/components/home/sections/HomeSection";
@@ -26,10 +25,6 @@ const NowPlayingCard = memo(function NowPlayingCard({
 }: {
   entry: NowPlayingEntry;
 }) {
-  const [white, emerald] = Uniwind.getCSSVariable([
-    "--color-white",
-    "--color-emerald-500",
-  ]) as string[];
   const isTrackDownloaded = useIsTrackAvailableOffline(entry.id);
   const isOnline = useIsOnline();
   return (
@@ -41,13 +36,13 @@ const NowPlayingCard = memo(function NowPlayingCard({
       <VStack className="w-32 gap-y-2">
         {entry.coverArt ? (
           <Image
-            source={{ uri: artworkUrl(entry.coverArt) }}
+            source={{ uri: artworkUrl(entry.coverArt, 300) }}
             className="w-32 h-32 rounded-md aspect-square"
             alt="Track cover"
           />
         ) : (
           <Box className="w-32 h-32 aspect-square rounded-md bg-primary-600 items-center justify-center">
-            <AudioLines size={48} color={white} />
+            <AudioLines size={48} color="#FFFFFF" />
           </Box>
         )}
         <VStack>
@@ -58,7 +53,7 @@ const NowPlayingCard = memo(function NowPlayingCard({
             {entry.artist}
           </Text>
           <HStack className="items-center gap-x-2">
-            <AudioLines size={16} color={emerald} />
+            <AudioLines size={16} color="#10B981" />
             <Text numberOfLines={1} className="text-sm text-emerald-500">
               {entry.username}
             </Text>

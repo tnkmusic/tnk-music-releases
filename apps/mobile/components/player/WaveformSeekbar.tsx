@@ -1,22 +1,29 @@
 import MaskedView from "@react-native-masked-view/masked-view";
-import { memo, useMemo } from "react";
+import { memo, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated, {
+  cancelAnimation,
+  Easing,
+  Extrapolation,
+  interpolate,
   type SharedValue,
   useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { Uniwind } from "uniwind";
 import BufferingSweep from "@/components/player/BufferingSweep";
 import { Text } from "@/components/ui/text";
-import { usePlaybackProgress } from "@/hooks/player";
+import { useIsPlaying, usePlaybackProgress } from "@/hooks/player";
 import useScrubGesture from "@/hooks/useScrubGesture";
 import { formatSeconds } from "@/utils/date";
 import {
   BAR_WIDTH,
-  buildPlaceholderPath,
-  buildWaveformPath,
+  buildMirroredPlaceholder,
+  buildMirroredWaveform,
   WAVEFORM_HEIGHT,
 } from "@/utils/waveformGeometry";
 
@@ -29,14 +36,126 @@ const LABEL_FONT_SIZE = 11;
 const TICK_WIDTH = 2;
 
 /**
+ * Individual animated waveform bar rendered directly on transparent background.
+ * Driven on the UI thread via Reanimated worklets:
+ * - Medium-speed multi-harmonic audio visualizer motion (~1.2s - 1.6s cycle).
+ * - True progressive reveal: unrevealed bars have opacity 0 (completely invisible);
+ *   only bars behind the playback position are revealed in Electric Purple (#8B5CF6).
+ * Zero React re-renders on the JS thread during playback.
+ */
+type BarProps = {
+  index: number;
+  x: number;
+  topH: number;
+  bottomH: number;
+  animPhase: SharedValue<number>;
+  displayFrac: SharedValue<number>;
+  pathWidth: number;
+  playedColor: string;
+};
+
+const AnimatedWaveformBar = memo(function AnimatedWaveformBar({
+  index,
+  x,
+  topH,
+  bottomH,
+  animPhase,
+  displayFrac,
+  pathWidth,
+  playedColor,
+}: BarProps) {
+  const animStyle = useAnimatedStyle(() => {
+    "worklet";
+    const t = animPhase.value;
+    // Balanced medium-speed multi-harmonic cycle (~1.2s - 1.6s period)
+    const w1 = Math.sin(t * 4.65 + index * 0.22); // ~1.35s period primary wave
+    const w2 = Math.sin(t * 3.93 - index * 0.16); // ~1.60s period secondary wave
+    const w3 = Math.cos(t * 5.24 + index * 0.35); // ~1.20s subtle visualizer harmonic
+
+    // Moderate movement intensity (balanced ~±20% variation: visible and alive, but not distracting)
+    const scale = 1.0 + 0.12 * w1 + 0.06 * w2 + 0.03 * w3;
+
+    const p = Math.min(1, Math.max(0, displayFrac.value));
+    const playheadX = p * pathWidth;
+    const left = x - 1.5;
+    const right = x + 1.5;
+
+    // Fast-path: unrevealed bars are completely invisible (opacity 0)
+    let opacity = 0;
+    if (playheadX <= left) {
+      opacity = 0;
+    } else if (playheadX >= right) {
+      opacity = 1;
+    } else {
+      opacity = interpolate(
+        playheadX,
+        [left, right],
+        [0, 1],
+        Extrapolation.CLAMP,
+      );
+    }
+
+    return {
+      transform: [{ scaleY: scale }],
+      opacity,
+    };
+  });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: "absolute",
+          left: x - BAR_WIDTH / 2,
+          top: 24, // Waveform center line (y = 24)
+          width: BAR_WIDTH,
+          height: 0,
+          overflow: "visible",
+        },
+        animStyle,
+      ]}
+    >
+      {/* Upper bar extending upwards from y = 24 - 1.5 = 22.5 */}
+      <View
+        style={{
+          position: "absolute",
+          bottom: 1.5,
+          left: 0,
+          width: BAR_WIDTH,
+          height: topH,
+          borderRadius: BAR_WIDTH / 2,
+          backgroundColor: playedColor,
+        }}
+      />
+      {/* Lower reflection bar extending downwards from y = 24 + 1.5 = 25.5 */}
+      <View
+        style={{
+          position: "absolute",
+          top: 1.5,
+          left: 0,
+          width: BAR_WIDTH,
+          height: bottomH,
+          borderRadius: BAR_WIDTH / 2,
+          backgroundColor: playedColor,
+          opacity: 0.45,
+        }}
+      />
+    </Animated.View>
+  );
+});
+
+/**
  * Isolated so the ~4 Hz progress tick re-renders two <Text> nodes instead of the
  * whole seekbar — the bars and their path string are expensive to diff and never
  * change while a track plays.
  */
 const TimeLabels = memo(function TimeLabels({
   scrubSeconds,
+  centerBadge,
 }: {
   scrubSeconds: number | null;
+  centerBadge?: ReactNode;
 }) {
   const { currentTime, duration } = usePlaybackProgress();
   return (
@@ -47,16 +166,18 @@ const TimeLabels = memo(function TimeLabels({
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
+        marginTop: 4,
       }}
     >
       <Text
-        className="text-primary-100"
+        className="text-[#A1A1AA] font-medium"
         style={{ fontSize: LABEL_FONT_SIZE, lineHeight: LABEL_HEIGHT }}
       >
         {formatSeconds(scrubSeconds ?? currentTime)}
       </Text>
+      {centerBadge}
       <Text
-        className="text-primary-100"
+        className="text-[#A1A1AA] font-medium"
         style={{ fontSize: LABEL_FONT_SIZE, lineHeight: LABEL_HEIGHT }}
       >
         {formatSeconds(duration)}
@@ -78,6 +199,10 @@ type Props = {
   scrubSeconds: number | null;
   onScrub?: (frac: number) => void;
   onComplete?: (frac: number) => void;
+  playedColor?: string;
+  unplayedColor?: string;
+  tickColor?: string;
+  centerBadge?: ReactNode;
 };
 
 export default function WaveformSeekbar({
@@ -91,12 +216,16 @@ export default function WaveformSeekbar({
   scrubSeconds,
   onScrub,
   onComplete,
+  playedColor,
+  tickColor,
+  centerBadge,
 }: Props) {
-  const [primary400, white, emerald500] = Uniwind.getCSSVariable([
-    "--color-primary-400",
-    "--color-white",
-    "--color-emerald-500",
+  const [purple500] = Uniwind.getCSSVariable([
+    "--color-purple-500",
   ]) as string[];
+
+  const played = playedColor ?? purple500 ?? "#8B5CF6";
+  const tick = tickColor ?? purple500 ?? "#8B5CF6";
 
   const { gesture, onLayout, displayFrac, width } = useScrubGesture({
     progress,
@@ -105,31 +234,55 @@ export default function WaveformSeekbar({
     resetKey,
     onScrub,
     onComplete,
+    hitSlop: { top: 20, bottom: 20, left: 12, right: 12 },
   });
+
+  const isPlaying = useIsPlaying();
+  const animPhase = useSharedValue(0);
+
+  // Gentle continuous time progression in seconds (1.0 unit per 1000 ms)
+  useEffect(() => {
+    if (isPlaying) {
+      animPhase.value = withRepeat(
+        withTiming(animPhase.value + 120, {
+          duration: 120000,
+          easing: Easing.linear,
+        }),
+        -1,
+      );
+    } else {
+      cancelAnimation(animPhase);
+    }
+  }, [isPlaying, animPhase]);
+
+  // Reset to idle waveform state on track change when not playing
+  const lastResetKeyRef = useRef(resetKey);
+  useEffect(() => {
+    if (lastResetKeyRef.current !== resetKey) {
+      lastResetKeyRef.current = resetKey;
+      if (!isPlaying) {
+        animPhase.value = 0;
+      }
+    }
+  }, [resetKey, isPlaying, animPhase]);
 
   // Rounded, because a fractional layout width (rotation, the wide layout's flex
   // maths) would otherwise rebuild the path string on every layout pass.
   const pathWidth = Math.round(width);
-  const path = useMemo(
+  const waveform = useMemo(
     () =>
       peaks && peaks.length > 0
-        ? buildWaveformPath(peaks, pathWidth)
-        : buildPlaceholderPath(pathWidth),
+        ? buildMirroredWaveform(peaks, pathWidth)
+        : buildMirroredPlaceholder(pathWidth),
     [peaks, pathWidth],
   );
 
-  // The played layer is revealed by translating a clip window left and its
-  // contents right by the same amount, so the visible region is exactly
-  // [0, p*W]. Deliberately not an animated `width`: Reanimated classifies width
-  // as a layout prop, forcing a shadow-tree commit and a Yoga pass every frame,
-  // where a transform takes the direct UI-thread path.
-  const clipStyle = useAnimatedStyle(() => {
+  const THUMB_SIZE = 10;
+  const thumbStyle = useAnimatedStyle(() => {
     const p = Math.min(1, Math.max(0, displayFrac.value));
-    return { transform: [{ translateX: -(1 - p) * pathWidth }] };
-  });
-  const contentStyle = useAnimatedStyle(() => {
-    const p = Math.min(1, Math.max(0, displayFrac.value));
-    return { transform: [{ translateX: (1 - p) * pathWidth }] };
+    return {
+      transform: [{ translateX: p * pathWidth - THUMB_SIZE / 2 }],
+    };
   });
 
   return (
@@ -138,50 +291,40 @@ export default function WaveformSeekbar({
         <View style={{ height: WAVEFORM_HEIGHT }} onLayout={onLayout}>
           {pathWidth > 0 && (
             <>
-              <Svg width={pathWidth} height={WAVEFORM_HEIGHT}>
-                <Path
-                  d={path}
-                  stroke={primary400}
-                  strokeWidth={BAR_WIDTH}
-                  strokeLinecap="round"
-                  fill="none"
+              {/* Waveform bars revealed progressively on transparent background */}
+              {waveform.barsData.map((bar, index) => (
+                <AnimatedWaveformBar
+                  key={bar.x}
+                  index={index}
+                  x={bar.x}
+                  topH={bar.topH}
+                  bottomH={bar.bottomH}
+                  animPhase={animPhase}
+                  displayFrac={displayFrac}
+                  pathWidth={pathWidth}
+                  playedColor={played}
                 />
-              </Svg>
+              ))}
+
+              {/* Small, Elegant Circular Seek Thumb Indicator */}
               <Animated.View
-                // `overflow: hidden` normally blocks view flattening on its own;
-                // collapsable={false} makes that explicit so the clip view can
-                // never be optimised away on Android.
-                collapsable={false}
                 pointerEvents="none"
                 style={[
                   {
                     position: "absolute",
                     left: 0,
-                    top: 0,
-                    width: pathWidth,
-                    height: WAVEFORM_HEIGHT,
-                    overflow: "hidden",
+                    top: 24 - THUMB_SIZE / 2,
+                    width: THUMB_SIZE,
+                    height: THUMB_SIZE,
+                    borderRadius: THUMB_SIZE / 2,
+                    backgroundColor: "#FFFFFF",
+                    borderWidth: 2,
+                    borderColor: played,
                   },
-                  clipStyle,
+                  thumbStyle,
                 ]}
-              >
-                <Animated.View
-                  style={[
-                    { width: pathWidth, height: WAVEFORM_HEIGHT },
-                    contentStyle,
-                  ]}
-                >
-                  <Svg width={pathWidth} height={WAVEFORM_HEIGHT}>
-                    <Path
-                      d={path}
-                      stroke={white}
-                      strokeWidth={BAR_WIDTH}
-                      strokeLinecap="round"
-                      fill="none"
-                    />
-                  </Svg>
-                </Animated.View>
-              </Animated.View>
+              />
+
               {buffering && (
                 // Masked to the bars themselves: swept across the plain box it
                 // reads as a banner behind the waveform rather than the waveform
@@ -199,7 +342,7 @@ export default function WaveformSeekbar({
                   maskElement={
                     <Svg width={pathWidth} height={WAVEFORM_HEIGHT}>
                       <Path
-                        d={path}
+                        d={`${waveform.upperPath}${waveform.reflectionPath}`}
                         stroke="#fff"
                         strokeWidth={BAR_WIDTH}
                         strokeLinecap="round"
@@ -221,7 +364,7 @@ export default function WaveformSeekbar({
                     top: 0,
                     width: TICK_WIDTH,
                     height: WAVEFORM_HEIGHT,
-                    backgroundColor: emerald500,
+                    backgroundColor: tick,
                   }}
                 />
               ))}
@@ -229,7 +372,7 @@ export default function WaveformSeekbar({
           )}
         </View>
       </GestureDetector>
-      <TimeLabels scrubSeconds={scrubSeconds} />
+      <TimeLabels scrubSeconds={scrubSeconds} centerBadge={centerBadge} />
     </View>
   );
 }

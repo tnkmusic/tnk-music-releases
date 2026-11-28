@@ -7,18 +7,30 @@ const {
   withInfoPlist,
 } = require("expo/config-plugins");
 
-// Trusts both the system CA set and user-installed certificates. The custom
-// trust manager (modules/ssl-trust) is what actually accepts TOFU certs at
-// runtime; this config keeps cleartext (used by the iOS loopback proxy has no
-// effect on Android, but user-CA trust is a sensible companion) working.
+// Secure network security configuration:
+// - Disables cleartext HTTP globally by default (<base-config cleartextTrafficPermitted="false">)
+// - Trusts only system CAs in release builds (user CAs restricted to debug-overrides)
+// - Provides narrowly scoped cleartext exceptions only for loopback and local mDNS hostnames (.local)
 const NETWORK_SECURITY_CONFIG = `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-  <base-config cleartextTrafficPermitted="true">
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="system" />
+    </trust-anchors>
+  </base-config>
+
+  <domain-config cleartextTrafficPermitted="true">
+    <domain includeSubdomains="true">localhost</domain>
+    <domain includeSubdomains="true">127.0.0.1</domain>
+    <domain includeSubdomains="true">local</domain>
+  </domain-config>
+
+  <debug-overrides>
     <trust-anchors>
       <certificates src="system" />
       <certificates src="user" />
     </trust-anchors>
-  </base-config>
+  </debug-overrides>
 </network-security-config>
 `;
 

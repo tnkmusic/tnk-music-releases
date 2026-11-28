@@ -15,6 +15,7 @@ type ShuffleToggleProps = {
   active: boolean;
   onPress: () => void;
   size?: number;
+  activeColor?: string;
   disabled?: boolean;
   hitSlop?: ComponentProps<typeof Pressable>["hitSlop"];
 };
@@ -25,13 +26,15 @@ export default function ShuffleToggle({
   active,
   onPress,
   size = 24,
+  activeColor,
   disabled = false,
   hitSlop,
 }: ShuffleToggleProps) {
-  const [emerald500, white] = Uniwind.getCSSVariable([
-    "--color-emerald-500",
+  const [purple500, white] = Uniwind.getCSSVariable([
+    "--color-purple-500",
     "--color-white",
   ]) as string[];
+  const accent = activeColor ?? purple500 ?? "#8B5CF6";
 
   // progress: 0 = inactive (white), 1 = active (emerald + dot).
   const progress = useSharedValue(active ? 1 : 0);
@@ -80,11 +83,14 @@ export default function ShuffleToggle({
           <Shuffle size={size} color={white} />
         </Animated.View>
         <Animated.View style={[styles.fill, emeraldStyle]}>
-          <Shuffle size={size} color={emerald500} />
+          <Shuffle size={size} color={accent} />
         </Animated.View>
       </Box>
       <Animated.View style={[styles.dotWrap, dotStyle]} pointerEvents="none">
-        <Box className="bg-emerald-500 rounded-full size-1" />
+        <Box
+          style={{ backgroundColor: accent }}
+          className="rounded-full size-1"
+        />
       </Animated.View>
     </AnimatedPressable>
   );

@@ -151,6 +151,9 @@ export function alignLayerToMain(
 // word-level stamps `<mm:ss.xx>` — then collapses the resulting gaps.
 const LYRIC_TIME_TOKEN_RE = /[[<]\d{1,3}:\d{2}(?:[.:]\d{1,3})?[\]>]/g;
 
+export const LRC_METADATA_RE = /^\[([a-zA-Z]{1,10})\s*:\s*(.*)\]$/;
+export const LRC_TIMESTAMP_RE = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+
 export function stripLyricTimeTokens(value: string): string {
   return value
     .replace(LYRIC_TIME_TOKEN_RE, "")
@@ -158,28 +161,49 @@ export function stripLyricTimeTokens(value: string): string {
     .trim();
 }
 
-export function sanitizeStructuredLyrics(
-  lyrics: StructuredLyrics,
-): StructuredLyrics {
-  return {
-    ...lyrics,
-    line: lyrics.line.map((l) => ({
-      ...l,
-      value: stripLyricTimeTokens(l.value),
-    })),
-  };
-}
+/**
+ * Parses full LRC content (string), extracting metadata (offset, ti, ar, etc.),
+ * extracting single and multiple timestamps per line, and filtering out metadata tags.
+ */
+export function parseLrcContent(
+  text: string,
+  displayTitle?: string,
+  displayArtist?: string,
+): StructuredLyrics | null {
+  if (!text || typeof text !== "string") return null;
+  const trimmed = text.trim();
+  if (!trimmed) return null;
 
-const LRC_TIMESTAMP_RE = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+  const rawLines = trimmed.split(/\r?\n/);
+  let offsetMs = 0;
+  const syncedLines: Line[] = [];
+  const plainLines: string[] = [];
+  let hasAnyTimestamps = false;
 
-function parseSyncedLrc(text: string): Line[] {
-  const lines: Line[] = [];
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of rawLines) {
+    const lineTrimmed = raw.trim();
+    if (!lineTrimmed) continue;
+
+    // Check if the line is purely an LRC metadata header tag (e.g. [ti:], [ar:], [by:], [offset:])
+    const metaMatch = lineTrimmed.match(LRC_METADATA_RE);
+    if (metaMatch) {
+      const tag = metaMatch[1].toLowerCase();
+      const val = metaMatch[2].trim();
+      if (tag === "offset") {
+        const parsed = Number.parseInt(val, 10);
+        if (!Number.isNaN(parsed)) {
+          offsetMs = parsed;
+        }
+      }
+      continue; // Never include metadata headers as lyrics!
+    }
+
+    // Extract any timestamps on this line
     LRC_TIMESTAMP_RE.lastIndex = 0;
     const stamps: number[] = [];
     let match: RegExpExecArray | null;
     // biome-ignore lint/suspicious/noAssignInExpressions: standard regex loop
-    while ((match = LRC_TIMESTAMP_RE.exec(raw)) !== null) {
+    while ((match = LRC_TIMESTAMP_RE.exec(lineTrimmed)) !== null) {
       const minutes = Number(match[1]);
       const seconds = Number(match[2]);
       const fracRaw = match[3] ?? "0";
@@ -188,16 +212,98 @@ function parseSyncedLrc(text: string): Line[] {
         stamps.push(minutes * 60_000 + seconds * 1000 + frac);
       }
     }
-    if (stamps.length === 0) continue;
-    // Strip all stamps rather than slicing after the last one, so trailing-stamp
-    // formats (`text[mm:ss.xx]`) keep their text instead of collapsing to empty.
-    const value = stripLyricTimeTokens(raw);
-    for (const start of stamps) {
-      lines.push({ value, start });
+
+    const textVal = stripLyricTimeTokens(lineTrimmed);
+
+    if (stamps.length > 0) {
+      hasAnyTimestamps = true;
+      if (textVal.length > 0) {
+        for (const start of stamps) {
+          syncedLines.push({ value: textVal, start });
+        }
+      }
+    } else if (textVal.length > 0) {
+      plainLines.push(textVal);
     }
   }
-  lines.sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
-  return lines;
+
+  if (hasAnyTimestamps && syncedLines.length > 0) {
+    syncedLines.sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+    return {
+      lang: "und",
+      synced: true,
+      offset: offsetMs,
+      line: syncedLines,
+      displayTitle,
+      displayArtist,
+    };
+  }
+
+  if (plainLines.length > 0) {
+    return {
+      lang: "und",
+      synced: false,
+      line: plainLines.map((value) => ({ value })),
+      displayTitle,
+      displayArtist,
+    };
+  }
+
+  return null;
+}
+
+export function sanitizeStructuredLyrics(
+  lyrics: StructuredLyrics,
+): StructuredLyrics {
+  let offset = lyrics.offset ?? 0;
+  const cleanLines: Line[] = [];
+
+  for (const l of lyrics.line) {
+    const trimmed = l.value?.trim() ?? "";
+    if (!trimmed) continue;
+
+    // Check if line is metadata tag
+    const metaMatch = trimmed.match(LRC_METADATA_RE);
+    if (metaMatch) {
+      if (metaMatch[1].toLowerCase() === "offset") {
+        const parsed = Number.parseInt(metaMatch[2], 10);
+        if (!Number.isNaN(parsed)) offset = parsed;
+      }
+      continue;
+    }
+
+    const cleanedValue = stripLyricTimeTokens(trimmed);
+    if (cleanedValue.length > 0) {
+      cleanLines.push({
+        ...l,
+        value: cleanedValue,
+      });
+    }
+  }
+
+  // If the layer was marked unsynced, but original text had timestamps:
+  const rawJoined = lyrics.line.map((l) => l.value).join("\n");
+  LRC_TIMESTAMP_RE.lastIndex = 0;
+  if (!lyrics.synced && LRC_TIMESTAMP_RE.test(rawJoined)) {
+    const reparsed = parseLrcContent(
+      rawJoined,
+      lyrics.displayTitle,
+      lyrics.displayArtist,
+    );
+    if (reparsed?.synced) {
+      return {
+        ...lyrics,
+        ...reparsed,
+        offset: offset || reparsed.offset,
+      };
+    }
+  }
+
+  return {
+    ...lyrics,
+    offset,
+    line: cleanLines,
+  };
 }
 
 export function parseLrcToStructuredLyrics(
@@ -210,20 +316,17 @@ export function parseLrcToStructuredLyrics(
 ): StructuredLyrics | null {
   if (!record) return null;
   if (record.syncedLyrics) {
-    const line = parseSyncedLrc(record.syncedLyrics);
-    if (line.length > 0) {
-      return {
-        lang: "xxx",
-        synced: true,
-        line,
-        displayTitle,
-        displayArtist,
-      };
-    }
+    const parsed = parseLrcContent(
+      record.syncedLyrics,
+      displayTitle,
+      displayArtist,
+    );
+    if (parsed) return parsed;
   }
   if (record.plainLyrics) {
-    const line = record.plainLyrics
-      .split(/\r?\n/)
+    const rawLines = record.plainLyrics.split(/\r?\n/);
+    const line = rawLines
+      .filter((v) => !LRC_METADATA_RE.test(v.trim()))
       .map((v) => ({ value: stripLyricTimeTokens(v) }))
       .filter((l) => l.value.length > 0);
     if (line.length > 0) {

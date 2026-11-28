@@ -1,8 +1,7 @@
-import ListMusic from "lucide-react-native/dist/esm/icons/list-music.mjs";
+import Check from "lucide-react-native/dist/esm/icons/check.mjs";
+import Disc3 from "lucide-react-native/dist/esm/icons/disc-3.mjs";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import { Uniwind } from "uniwind";
-import DownloadedBadge from "@/components/DownloadedBadge";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import { Box } from "@/components/ui/box";
@@ -32,7 +31,6 @@ function PlaylistListItem({
   className = "",
 }: PlaylistListItemProps) {
   const { t } = useTranslation();
-  const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
   const isDetailCached = useIsDetailCached(["playlist", playlist.id]);
   const isDownloaded = useIsCollectionAvailableOffline("playlist", playlist.id);
   return (
@@ -43,56 +41,77 @@ function PlaylistListItem({
         "mt-0": layout === "vertical" && index === 0,
         "pt-4": layout === "vertical" && index !== 0,
         "px-6": layout === "vertical",
-        "mr-6": layout === "horizontal",
+        "mr-3.5": layout === "horizontal",
       })}
     >
       <VStack
-        className={cn("transition duration-100 gap-y-2", {
-          "w-32": layout === "horizontal",
+        className={cn("transition duration-100 gap-y-1.5", {
+          "w-36": layout === "horizontal",
           "flex-row items-center": layout === "vertical",
         })}
       >
-        <ImageWithFallback
-          source={
-            playlist.coverArt
-              ? { uri: artworkUrl(playlist.coverArt) }
-              : undefined
-          }
-          className={cn("rounded-md aspect-square", {
-            "w-32 h-32": layout === "horizontal",
-            "w-24 h-24": layout === "vertical",
-          })}
-          alt="Playlist cover"
-          fallback={
-            <Box
-              className={cn(
-                "rounded-md bg-primary-600 items-center justify-center aspect-square",
-                {
-                  "w-32 h-32": layout === "horizontal",
-                  "w-24 h-24": layout === "vertical",
-                },
-              )}
-            >
-              <ListMusic size={48} color={white} />
+        <Box className="relative">
+          <ImageWithFallback
+            source={
+              playlist.coverArt
+                ? {
+                    uri: artworkUrl(
+                      playlist.coverArt,
+                      layout === "vertical" ? 240 : 360,
+                    ),
+                  }
+                : undefined
+            }
+            className={cn("rounded-2xl aspect-square overflow-hidden", {
+              "w-36 h-36": layout === "horizontal",
+              "w-24 h-24 rounded-md": layout === "vertical",
+            })}
+            alt="Playlist cover"
+            fallback={
+              <Box
+                className={cn(
+                  "rounded-2xl bg-purple-950/60 border border-purple-500/20 items-center justify-center aspect-square",
+                  {
+                    "w-36 h-36": layout === "horizontal",
+                    "w-24 h-24 rounded-md": layout === "vertical",
+                  },
+                )}
+              >
+                <Disc3
+                  size={layout === "horizontal" ? 36 : 48}
+                  color="#A78BFA"
+                />
+              </Box>
+            }
+          />
+          {isDownloaded && (
+            <Box className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#8B5CF6] items-center justify-center shadow-md">
+              <Check size={11} color="white" strokeWidth={3} />
             </Box>
-          }
-        />
+          )}
+        </Box>
         <VStack
           className={cn({
             "flex-col ml-4 flex-1": layout === "vertical",
+            "w-full mt-1": layout === "horizontal",
           })}
         >
-          <HStack className="items-center gap-x-2">
-            {isDownloaded && <DownloadedBadge />}
+          <HStack className="items-center gap-x-1.5">
             <Heading
               size={layout === "horizontal" ? "sm" : "lg"}
-              className="text-white flex-1"
+              className="text-white font-bold flex-1"
               numberOfLines={1}
             >
               {playlist.name}
             </Heading>
           </HStack>
-          <Text numberOfLines={2} className="text-md text-primary-100">
+          <Text
+            numberOfLines={1}
+            className={cn({
+              "text-md text-primary-100": layout === "vertical",
+              "text-xs text-zinc-400 mt-0.5": layout === "horizontal",
+            })}
+          >
             {t("app.shared.songCount", { count: playlist.songCount })}
           </Text>
         </VStack>

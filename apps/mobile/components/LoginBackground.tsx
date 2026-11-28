@@ -12,7 +12,7 @@ import Svg, { Path } from "react-native-svg";
 // Mirrors the drifting hero waves on the marketing site
 // (apps/landing/src/components/Home.astro). Each wave is a sine-like path
 // rendered into a 200%-wide SVG that slowly drifts left/right.
-const STROKE_COLOR = "#10b981";
+const STROKE_COLOR = "#8B5CF6";
 
 type WaveConfig = {
   d: string;
@@ -105,7 +105,7 @@ function Wave({
         viewBox="0 0 1200 200"
         preserveAspectRatio="none"
       >
-        <Path d={wave.d} stroke={STROKE_COLOR} strokeWidth={2} fill="none" />
+        <Path d={wave.d} stroke={STROKE_COLOR} strokeWidth={1.5} fill="none" />
       </Svg>
     </Animated.View>
   );

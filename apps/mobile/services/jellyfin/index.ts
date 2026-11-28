@@ -5,7 +5,7 @@ import { USER_AGENT } from "@/services/network";
 import { customHeadersForUrl } from "@/services/serverHeaders";
 import { useAuthBase } from "@/stores/auth";
 
-const client = process.env.EXPO_PUBLIC_CLIENT_NAME || "Wavio";
+const client = process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music";
 
 export function buildAuthorizationHeader(token?: string | null): string {
   const deviceId = getDeviceId();

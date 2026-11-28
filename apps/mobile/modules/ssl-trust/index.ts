@@ -80,6 +80,8 @@ type SslTrustNativeModule = {
   // iOS-only proxy controls; absent on Android.
   syncProxyUpstreams?(baseUrls: string[]): Promise<ProxyInfo | null>;
   getProxyInfo?(): Promise<ProxyInfo | null>;
+  // Synchronous Keystore/Keychain-backed storage key
+  getStorageEncryptionKey?(): string | null;
 };
 
 // Autolinked from `modules/ssl-trust` (registered as `SslTrust` via the Expo
@@ -301,4 +303,84 @@ export function isSSLError(errorMessage: string | undefined | null): boolean {
   if (!errorMessage) return false;
   const lower = errorMessage.toLowerCase();
   return SSL_ERROR_PATTERNS.some((pattern) => lower.includes(pattern));
+}
+
+/**
+ * Diagnostic status for hardware storage encryption key retrieval.
+ */
+export interface StorageKeyDiagnostics {
+  isNativeModuleAvailable: boolean;
+  isMethodAvailable: boolean;
+  keyStatus:
+    | "available"
+    | "native_module_missing"
+    | "native_method_missing"
+    | "keystore_key_missing"
+    | "keystore_error";
+  errorDetail?: string;
+}
+
+/**
+ * Returns safe diagnostic state for the hardware storage encryption key.
+ * Never logs or reveals the encryption key itself.
+ */
+export function getStorageKeyDiagnostics(): StorageKeyDiagnostics {
+  if (!Native) {
+    return {
+      isNativeModuleAvailable: false,
+      isMethodAvailable: false,
+      keyStatus: "native_module_missing",
+    };
+  }
+  if (typeof Native.getStorageEncryptionKey !== "function") {
+    return {
+      isNativeModuleAvailable: true,
+      isMethodAvailable: false,
+      keyStatus: "native_method_missing",
+    };
+  }
+  try {
+    const key = Native.getStorageEncryptionKey();
+    if (!key || key.trim().length === 0) {
+      return {
+        isNativeModuleAvailable: true,
+        isMethodAvailable: true,
+        keyStatus: "keystore_key_missing",
+      };
+    }
+    return {
+      isNativeModuleAvailable: true,
+      isMethodAvailable: true,
+      keyStatus: "available",
+    };
+  } catch (err) {
+    return {
+      isNativeModuleAvailable: true,
+      isMethodAvailable: true,
+      keyStatus: "keystore_error",
+      errorDetail: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+/**
+ * Synchronously retrieves or generates the Keystore/Keychain-backed encryption key
+ * for MMKV storage. Returns null in test or unsupported environments.
+ */
+export function getStorageEncryptionKey(): string | null {
+  if (!Native) {
+    return null;
+  }
+  if (typeof Native.getStorageEncryptionKey !== "function") {
+    return null;
+  }
+  try {
+    const key = Native.getStorageEncryptionKey();
+    if (!key || key.trim().length === 0) {
+      return null;
+    }
+    return key;
+  } catch {
+    return null;
+  }
 }

@@ -35,11 +35,11 @@ export const AnimatedHeart = memo(function AnimatedHeart({
   hitSlop,
   testID,
 }: AnimatedHeartProps) {
-  const [emerald500, white] = Uniwind.getCSSVariable([
-    "--color-emerald-500",
+  const [purple500, white] = Uniwind.getCSSVariable([
+    "--color-purple-500",
     "--color-white",
   ]) as string[];
-  const filledColor = filledColorProp ?? emerald500;
+  const filledColor = filledColorProp ?? purple500 ?? "#8B5CF6";
   const emptyColor = emptyColorProp ?? white;
 
   // Dim to a greyed resting state when disabled, mirroring FadeOutScaleDown.

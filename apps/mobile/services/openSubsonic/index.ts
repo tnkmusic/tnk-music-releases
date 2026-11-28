@@ -13,7 +13,7 @@ import { useCapabilityOverridesBase } from "@/stores/capabilityOverrides";
 
 const openSubsonicApiVersion =
   process.env.EXPO_PUBLIC_OPENSUBSONIC_API_VERSION || "";
-const clientName = process.env.EXPO_PUBLIC_CLIENT_NAME || "";
+const clientName = process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music";
 
 if (__DEV__) {
   console.log("[app] OpenSubsonic API Version : ", openSubsonicApiVersion);

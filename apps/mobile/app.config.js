@@ -1,10 +1,10 @@
-// App variants: dev / preview / production builds installable side by side.
+// App variants: dev / preview / beta / production builds installable side by side.
 //
 // Everything else still lives in app.json — this file only overlays the few
-// identity fields that have to differ so Android treats the builds as three
-// separate apps. With APP_VARIANT unset (or "production") app.json is returned
-// verbatim, so the Play Store build keeps `com.jmercier.wavio` and the name
-// "Wavio" exactly as before.
+// identity fields that have to differ so Android treats the builds as separate
+// apps. With APP_VARIANT unset (or "production") app.json is returned
+// verbatim, so the release build keeps `com.tnk.music` and the name
+// "TnK Music".
 //
 // APP_VARIANT is read at prebuild time (see the prebuild:* scripts in
 // package.json and the `env` blocks in eas.json), because the identity it
@@ -12,13 +12,21 @@
 const VARIANTS = {
   development: {
     suffix: ".dev",
-    name: "Wavio Dev",
-    scheme: "wavio-dev",
+    name: "TnK Music Dev",
+    scheme: "tnk-music-dev",
   },
   preview: {
     suffix: ".preview",
-    name: "Wavio Preview",
-    scheme: "wavio-preview",
+    name: "TnK Music Preview",
+    scheme: "tnk-music-preview",
+  },
+  beta: {
+    package: "com.tnk.music.beta",
+    name: "TnK Music Beta",
+    scheme: "tnk-music-beta",
+    version: "0.5.0",
+    versionCode: 2,
+    bundleIdentifier: "com.tnk.music.beta",
   },
 };
 
@@ -26,23 +34,30 @@ module.exports = ({ config }) => {
   const variant = VARIANTS[process.env.APP_VARIANT ?? ""];
   if (!variant) return config;
 
+  const baseSchemes = Array.isArray(config.scheme)
+    ? config.scheme
+    : config.scheme
+      ? [config.scheme]
+      : ["tnk-music"];
+
   return {
     ...config,
     name: variant.name,
+    version: variant.version ?? config.version,
     // The variant scheme goes first so `expo start` / the dev client address
-    // this build unambiguously; "wavio" stays registered because widget and
-    // launcher-shortcut deep links hardcode `wavio://` (they target the app by
-    // package, so three installed variants never disambiguate against each
-    // other). Expo Router derives the path from the URL rather than from a
-    // prefix list, so the extra scheme costs nothing at runtime.
-    scheme: [variant.scheme, config.scheme],
+    // this build unambiguously; "wavio" stays registered as a legacy fallback
+    // so older widget and launcher-shortcut deep links still resolve.
+    scheme: Array.from(new Set([variant.scheme, ...baseSchemes, "wavio"])),
     android: {
       ...config.android,
-      package: `${config.android.package}${variant.suffix}`,
+      package: variant.package ?? `${config.android.package}${variant.suffix}`,
+      versionCode: variant.versionCode ?? config.android?.versionCode ?? 1,
     },
     ios: {
       ...config.ios,
-      bundleIdentifier: `${config.ios.bundleIdentifier}${variant.suffix}`,
+      bundleIdentifier:
+        variant.bundleIdentifier ??
+        `${config.ios.bundleIdentifier}${variant.suffix}`,
     },
   };
 };

@@ -76,6 +76,11 @@ export const getMostPlayedSongs = dispatch(
   J.getMostPlayedSongs,
   L.getMostPlayedSongs,
 );
+export const getRecentlyPlayedSongs = dispatch(
+  N.getRecentlyPlayedSongs,
+  J.getRecentlyPlayedSongs,
+  L.getRecentlyPlayedSongs,
+);
 export const getStarred = dispatch(S.getStarred, J.getStarred, L.getStarred);
 export const getStarred2 = dispatch(
   S.getStarred2,

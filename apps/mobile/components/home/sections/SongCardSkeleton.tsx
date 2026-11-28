@@ -3,10 +3,10 @@ import { VStack } from "@/components/ui/vstack";
 
 export default function SongCardSkeleton() {
   return (
-    <VStack className="w-32 gap-y-2 mr-6">
+    <VStack className="w-36 gap-y-2 mr-3.5">
       <Skeleton
         variant="rounded"
-        className="w-32 h-32"
+        className="w-36 h-36 rounded-2xl"
         speed={4}
         startColor="bg-primary-400"
       />

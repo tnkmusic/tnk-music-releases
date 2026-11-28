@@ -1,12 +1,12 @@
 import { queryTrackById } from "@/services/local/repository";
 import { localEnvelope } from "@/services/local/unsupported";
-import type { Lyrics, StructuredLyrics } from "@/services/openSubsonic/types";
+import type { Lyrics } from "@/services/openSubsonic/types";
+import { parseLrcContent } from "@/utils/lyrics";
 
 // Playback itself doesn't go through these dispatched endpoints — the player
 // builds a `file://` source synchronously via utils/streaming.ts#streamUrl and
 // artwork via utils/artwork.ts#artworkUrl. What's left here is lyrics, which the
-// indexer already extracted into the `tracks.lyrics` column (unsynced text).
-
+// indexer extracted into the `tracks.lyrics` column.
 export const getLyricsBySongId = async (
   id: string,
   _opts: { enhanced?: boolean } = {},
@@ -16,17 +16,17 @@ export const getLyricsBySongId = async (
   if (!text) {
     return localEnvelope({ lyricsList: { structuredLyrics: [] } });
   }
-  // Embedded tags only ever carry unsynced lyrics, so emit a single
-  // unsynchronized block (no per-line timestamps).
-  const structured: StructuredLyrics = {
-    lang: "und",
-    synced: false,
-    line: text.split(/\r?\n/).map((value) => ({ value })),
-    displayArtist: row?.artist ?? undefined,
-    displayTitle: row?.title ?? undefined,
-  };
+
+  // Parses LRC metadata headers ([ti:], [ar:], [by:], [offset:]), timestamps,
+  // or plain lyrics without timestamps.
+  const structured = parseLrcContent(
+    text,
+    row?.title ?? undefined,
+    row?.artist ?? undefined,
+  );
+
   return localEnvelope({
-    lyricsList: { structuredLyrics: [structured] },
+    lyricsList: { structuredLyrics: structured ? [structured] : [] },
   });
 };
 

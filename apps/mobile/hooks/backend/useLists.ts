@@ -6,6 +6,7 @@ import {
   getMostPlayedSongs,
   getNowPlaying,
   getRandomSongs,
+  getRecentlyPlayedSongs,
   getSongs,
   getSongsByGenre,
   getStarred,
@@ -138,6 +139,23 @@ export const useRandomSongs = (
   });
 };
 
+export const useSongs = (
+  params: {
+    query?: string;
+    size?: number;
+    offset?: number;
+    sort?: SongSortType;
+    musicFolderId?: string;
+  } = {},
+  options?: { enabled?: boolean },
+) => {
+  return useQuery({
+    queryKey: ["songs", params],
+    queryFn: () => getSongs(params),
+    enabled: options?.enabled,
+  });
+};
+
 // The whole library, paginated. `query` is part of the key, so typing swaps to
 // a fresh infinite query — browsing and searching share one hook because they
 // share one backend call (see services/backend/lists.ts getSongs).
@@ -202,6 +220,19 @@ export const useMostPlayedSongs = (
     queryKey: ["mostPlayedSongs", params],
     queryFn: () => {
       return getMostPlayedSongs(params);
+    },
+    enabled: options?.enabled,
+  });
+};
+
+export const useRecentlyPlayedSongs = (
+  params: { size?: number; musicFolderId?: string } = {},
+  options?: { enabled?: boolean },
+) => {
+  return useQuery({
+    queryKey: ["recentlyPlayedSongs", params],
+    queryFn: () => {
+      return getRecentlyPlayedSongs(params);
     },
     enabled: options?.enabled,
   });

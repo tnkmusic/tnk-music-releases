@@ -1,7 +1,10 @@
 import type { QueryKey } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import type { Href } from "expo-router";
+import ArrowDown from "lucide-react-native/dist/esm/icons/arrow-down.mjs";
 import AudioLines from "lucide-react-native/dist/esm/icons/audio-lines.mjs";
+import Check from "lucide-react-native/dist/esm/icons/check.mjs";
+import ChevronRight from "lucide-react-native/dist/esm/icons/chevron-right.mjs";
 import Disc3 from "lucide-react-native/dist/esm/icons/disc-3.mjs";
 import Folder from "lucide-react-native/dist/esm/icons/folder.mjs";
 import Heart from "lucide-react-native/dist/esm/icons/heart.mjs";
@@ -15,7 +18,6 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Uniwind } from "uniwind";
 import type { LibraryLayout } from "@/app/(app)/(tabs)/(library)/index";
-import DownloadedBadge from "@/components/DownloadedBadge";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import { Box } from "@/components/ui/box";
@@ -46,8 +48,13 @@ import useRadioStations, {
   type RadioStationSource,
 } from "@/stores/radioStations";
 import { artworkUrl } from "@/utils/artwork";
+import { niceBytes } from "@/utils/fileSize";
 import { cn } from "@/utils/tailwind";
 
+export type LibraryDownloaded = {
+  isDownloaded?: boolean;
+  totalSize?: number;
+};
 export type Favorites = {
   name: string;
   isFavorites: boolean;
@@ -66,15 +73,19 @@ export type LibraryPodcast = {
 };
 export type LibraryFolder = {
   isFolder?: boolean;
+  folderCount?: number;
 };
 export type LibraryAllAlbums = {
   isAllAlbums?: boolean;
+  albumCount?: number;
 };
 export type LibraryAllArtists = {
   isAllArtists?: boolean;
+  artistCount?: number;
 };
 export type LibraryAllTracks = {
   isAllTracks?: boolean;
+  songCount?: number;
 };
 export type LibraryRadioStation = {
   isRadioStation?: boolean;
@@ -94,7 +105,8 @@ interface LibraryListItemProps {
     LibraryRadioStation &
     LibraryAllAlbums &
     LibraryAllArtists &
-    LibraryAllTracks;
+    LibraryAllTracks &
+    LibraryDownloaded;
   layout: LibraryLayout;
 }
 
@@ -103,31 +115,34 @@ function LibraryListItemIcon({ type }: { type: string }) {
   if (type === "favorites") {
     return <Heart size={24} color={white} fill={white} />;
   }
+  if (type === "downloaded") {
+    return <ArrowDown size={24} color={white} />;
+  }
   if (type === "album") {
-    return <Disc3 size={32} color={white} />;
+    return <Disc3 size={24} color={white} />;
   }
   if (type === "allAlbums") {
-    return <LibraryBig size={32} color={white} />;
+    return <LibraryBig size={26} color={white} />;
   }
   if (type === "allArtists") {
-    return <Users size={32} color={white} />;
+    return <Users size={26} color={white} />;
   }
   if (type === "allTracks") {
-    return <AudioLines size={32} color={white} />;
+    return <AudioLines size={26} color={white} />;
   }
   if (type === "artist") {
-    return <User size={32} color={white} />;
+    return <User size={24} color={white} />;
   }
   if (type === "podcast") {
-    return <Podcast size={32} color={white} />;
+    return <Podcast size={24} color={white} />;
   }
   if (type === "radioStation") {
-    return <Radio size={32} color={white} />;
+    return <Radio size={24} color={white} />;
   }
   if (type === "folder") {
-    return <Folder size={32} color={white} />;
+    return <Folder size={24} color={white} />;
   }
-  return <ListMusic size={32} color={white} />;
+  return <ListMusic size={24} color={white} />;
 }
 
 function LibraryListItemSubtitle({
@@ -138,40 +153,76 @@ function LibraryListItemSubtitle({
   item: LibraryListItemProps["item"];
 }) {
   const { t } = useTranslation();
-  // The "All albums" / "All artists" / "All tracks" rows already say what they
-  // are in their title, so they get no subtitle.
-  if (
-    type.id === "allAlbums" ||
-    type.id === "allArtists" ||
-    type.id === "allTracks"
-  ) {
-    return null;
+  if (type.id === "allAlbums") {
+    const count = item.albumCount ?? 0;
+    return (
+      <Text numberOfLines={1} className="text-xs text-zinc-400 mt-1">
+        {count.toLocaleString()} albums
+      </Text>
+    );
+  }
+  if (type.id === "allArtists") {
+    const count = item.artistCount ?? 0;
+    return (
+      <Text numberOfLines={1} className="text-xs text-zinc-400 mt-1">
+        {count.toLocaleString()} artists
+      </Text>
+    );
+  }
+  if (type.id === "allTracks") {
+    const count = item.songCount ?? 0;
+    return (
+      <Text numberOfLines={1} className="text-xs text-zinc-400 mt-1">
+        {count > 0 ? `${count.toLocaleString()} songs` : "Songs"}
+      </Text>
+    );
+  }
+  if (type.id === "favorites") {
+    const count = item.songCount ?? 0;
+    return (
+      <Text numberOfLines={1} className="text-xs text-zinc-400 mt-1">
+        {count} {count === 1 ? "song" : "songs"}
+      </Text>
+    );
+  }
+  if (type.id === "downloaded") {
+    const count = item.songCount ?? 0;
+    return (
+      <Text numberOfLines={1} className="text-xs text-zinc-400 mt-1">
+        {count} {count === 1 ? "song" : "songs"} •{" "}
+        {niceBytes(item.totalSize || 0)}
+      </Text>
+    );
+  }
+  if (type.id === "folder") {
+    const count = item.folderCount ?? 1;
+    return (
+      <Text numberOfLines={1} className="text-xs text-zinc-400 mt-1">
+        {count} {count === 1 ? "folder" : "folders"}
+      </Text>
+    );
   }
   const songCount = t("app.shared.songCount", { count: item.songCount ?? 0 });
   const label = (() => {
     switch (type.id) {
       case "podcast":
         return item.authorName
-          ? `${type.label} ⦁ ${item.authorName}`
+          ? `${type.label} • ${item.authorName}`
           : type.label;
       case "radioStation":
-        return item.tags ? `${type.label} ⦁ ${item.tags}` : type.label;
-      // Backends that don't report a count (Jellyfin) get the bare label rather
-      // than a wrong "0 albums".
+        return item.tags ? `${type.label} • ${item.tags}` : type.label;
       case "artist":
         return item.albumCount
-          ? `${type.label} ⦁ ${t("app.shared.albumCount", { count: item.albumCount })}`
+          ? `${type.label} • ${t("app.shared.albumCount", { count: item.albumCount })}`
           : type.label;
-      case "folder":
-        return type.label;
       case "playlist":
-        return `${type.label} ⦁ ${songCount}${item.owner ? ` ⦁ ${item.owner}` : ""}`;
+        return `${type.label} • ${songCount}${item.owner ? ` • ${item.owner}` : ""}`;
       default:
-        return `${type.label} ⦁ ${songCount}`;
+        return `${type.label} • ${songCount}`;
     }
   })();
   return (
-    <Text numberOfLines={1} className="text-md text-primary-100 flex-1">
+    <Text numberOfLines={1} className="text-xs text-zinc-400 mt-1 flex-1">
       {label}
     </Text>
   );
@@ -181,9 +232,9 @@ export default function LibraryListItem({
   item,
   layout,
 }: LibraryListItemProps) {
-  const [blue500, emerald500] = Uniwind.getCSSVariable([
+  const [blue500, purple500] = Uniwind.getCSSVariable([
     "--color-blue-500",
-    "--color-emerald-500",
+    "--color-purple-500",
   ]) as string[];
   const { t, i18n } = useTranslation();
   const isOnline = useIsOnline();
@@ -191,13 +242,20 @@ export default function LibraryListItem({
   const musicFolderId = useCurrentMusicFolderId();
   const { sortParam } = useSongSort();
   const { listParams: albumListParams } = useAlbumSort();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional dependency exclusion
   const type = useMemo<{ id: string; label: string; url: Href }>(() => {
     if (item.isFavorites) {
       return {
         id: "favorites",
         label: t("app.shared.favorites"),
         url: "/favorites",
+      };
+    }
+    if (item.isDownloaded) {
+      return {
+        id: "downloaded",
+        label: t("app.offlineDownloads.title", { defaultValue: "Downloaded" }),
+        url: "/offline-downloads",
       };
     }
     if (item.isAllArtists) {
@@ -434,7 +492,8 @@ export default function LibraryListItem({
       disabled={
         !isDetailCached &&
         !isCollectionAvailableOffline &&
-        !offlineBrowseAvailable
+        !offlineBrowseAvailable &&
+        type.id !== "downloaded"
       }
       // Grid cells use symmetric horizontal padding so every column has the
       // same content width; the parent list offsets its own paddingHorizontal
@@ -444,90 +503,128 @@ export default function LibraryListItem({
       <HStack
         className={cn("flex-row transition duration-100 items-center", {
           "flex-col items-start": layout === "grid",
+          "border border-white/[0.06] bg-[#13111C] rounded-2xl p-3.5 my-1.5 active:bg-[#1E1733] active:border-[#8B5CF6]/40":
+            type.id === "downloaded" && layout === "list",
+          "border border-white/[0.06] bg-[#13111C] rounded-2xl p-3.5 my-1.5 active:bg-[#1A1724]":
+            type.id !== "downloaded" && layout === "list",
         })}
       >
-        <ImageWithFallback
-          source={
-            item.coverArt || radioImage || item.imageUrl
-              ? {
-                  uri:
-                    radioImage ||
-                    item.imageUrl ||
-                    // artistImageUrl points at a third-party image host
-                    // (last.fm and friends), which is unreachable offline —
-                    // only the server's own cover goes through the offline
-                    // artwork cache, so it wins while offline.
-                    (isOnline
-                      ? item.artistImageUrl || artworkUrl(item.coverArt)
-                      : artworkUrl(item.coverArt) || item.artistImageUrl),
-                }
-              : undefined
-          }
-          // Radio-station logos are often transparent PNGs with a dark mark
-          // ("logo_noir"), so give them a backdrop and contain them like
-          // InternetRadioStationListItem does — otherwise they render
-          // invisibly on the dark background.
-          contentFit={type.id === "radioStation" ? "contain" : undefined}
-          // size="none" so the Image's default md size (h-20 w-20) isn't injected;
-          // in grid the class only sets w-full, and a stray h-20 would make cover
-          // art shorter than the square fallback boxes (favorites/folders).
-          size="none"
-          className={cn("rounded-md aspect-square", {
-            "w-full": layout === "grid",
-            "w-20 h-20": layout === "list",
-            "rounded-full": type.id === "artist",
-            "bg-primary-600": type.id === "radioStation",
-          })}
-          alt="Libray item cover"
-          fallback={
-            <Box
-              className={cn(
-                "rounded-md bg-primary-600 items-center justify-center overflow-hidden aspect-square",
-                {
-                  "w-full": layout === "grid",
-                  "w-20 h-20": layout === "list",
-                  "rounded-full": type.id === "artist",
-                },
-              )}
-            >
-              {type.id === "favorites" ? (
-                <LinearGradient
-                  colors={[blue500, emerald500]}
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                  className="w-full h-full items-center justify-center"
-                >
+        <Box className="relative">
+          <ImageWithFallback
+            source={
+              item.coverArt || radioImage || item.imageUrl
+                ? {
+                    uri:
+                      radioImage ||
+                      item.imageUrl ||
+                      // artistImageUrl points at a third-party image host
+                      // (last.fm and friends), which is unreachable offline —
+                      // only the server's own cover goes through the offline
+                      // artwork cache, so it wins while offline.
+                      (isOnline
+                        ? item.artistImageUrl || artworkUrl(item.coverArt)
+                        : artworkUrl(item.coverArt) || item.artistImageUrl),
+                  }
+                : undefined
+            }
+            // Radio-station logos are often transparent PNGs with a dark mark
+            // ("logo_noir"), so give them a backdrop and contain them like
+            // InternetRadioStationListItem does — otherwise they render
+            // invisibly on the dark background.
+            contentFit={type.id === "radioStation" ? "contain" : undefined}
+            // size="none" so the Image's default md size (h-20 w-20) isn't injected;
+            // in grid the class only sets w-full, and a stray h-20 would make cover
+            // art shorter than the square fallback boxes (favorites/folders).
+            size="none"
+            className={cn("rounded-2xl aspect-square", {
+              "w-full": layout === "grid",
+              "w-14 h-14": layout === "list",
+              "rounded-full": type.id === "artist",
+              "bg-primary-600": type.id === "radioStation",
+            })}
+            alt="Libray item cover"
+            fallback={
+              <Box
+                className={cn(
+                  "rounded-2xl bg-[#201D2A] items-center justify-center overflow-hidden aspect-square",
+                  {
+                    "w-full": layout === "grid",
+                    "w-14 h-14": layout === "list",
+                    "rounded-full": type.id === "artist",
+                  },
+                )}
+              >
+                {type.id === "favorites" ? (
+                  <LinearGradient
+                    colors={[blue500 ?? "#3B82F6", purple500 ?? "#8B5CF6"]}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                    className="w-full h-full items-center justify-center"
+                  >
+                    <LibraryListItemIcon type={type.id} />
+                  </LinearGradient>
+                ) : type.id === "downloaded" ? (
+                  <LinearGradient
+                    colors={["#8B5CF6", "#7C3AED"]}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                    className="w-full h-full items-center justify-center"
+                  >
+                    <LibraryListItemIcon type={type.id} />
+                  </LinearGradient>
+                ) : (
                   <LibraryListItemIcon type={type.id} />
-                </LinearGradient>
-              ) : (
-                <LibraryListItemIcon type={type.id} />
-              )}
+                )}
+              </Box>
+            }
+          />
+          {showDownloadedBadge && (
+            <Box className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#8B5CF6] items-center justify-center shadow-sm">
+              <Check size={9} color="white" strokeWidth={3} />
             </Box>
-          }
-        />
+          )}
+        </Box>
         <VStack
-          className={cn("ml-4 flex-1", { "ml-0 mt-2": layout === "grid" })}
+          className={cn("ml-3.5 flex-1", { "ml-0 mt-2": layout === "grid" })}
         >
           <Heading
             numberOfLines={layout === "grid" ? 2 : 1}
-            className="text-white text-md font-normal"
+            className="text-white text-base font-semibold"
           >
             {item.isFavorites ||
             item.isAllAlbums ||
             item.isAllArtists ||
-            item.isAllTracks
+            item.isAllTracks ||
+            item.isDownloaded
               ? type.label
               : item.name}
           </Heading>
           <HStack className="items-center w-full">
-            {showDownloadedBadge && <DownloadedBadge className="mr-2" />}
             <LibraryListItemSubtitle type={type} item={item} />
           </HStack>
         </VStack>
+        {type.id === "downloaded" ? (
+          <HStack className="items-center gap-x-2 ml-2">
+            <Box className="w-5 h-5 rounded-full bg-[#8B5CF6] items-center justify-center">
+              <Check size={11} color="white" strokeWidth={3} />
+            </Box>
+            <ChevronRight size={20} color="#71717A" />
+          </HStack>
+        ) : (
+          layout === "list" && (
+            <Box className="ml-2">
+              <ChevronRight size={20} color="#71717A" />
+            </Box>
+          )
+        )}
       </HStack>
     </FadeOutScaleDown>
   );

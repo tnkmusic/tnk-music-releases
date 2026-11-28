@@ -213,6 +213,21 @@ export async function queryTopSongs(
   );
 }
 
+export async function queryRecentlyPlayedSongs(
+  limit: number,
+  offset: number,
+): Promise<TrackRow[]> {
+  const db = await getLocalLibraryDb();
+  return db.getAllAsync<TrackRow>(
+    `${TRACK_SELECT}
+     WHERE last_played_at IS NOT NULL
+     ORDER BY last_played_at DESC, t.title COLLATE NOCASE ASC
+     LIMIT ? OFFSET ?`,
+    limit,
+    offset,
+  );
+}
+
 export async function queryAlbumTracksByKey(key: string): Promise<TrackRow[]> {
   const db = await getLocalLibraryDb();
   return db.getAllAsync<TrackRow>(

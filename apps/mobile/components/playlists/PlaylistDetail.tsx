@@ -973,18 +973,20 @@ export default function PlaylistDetail() {
                         <Spinner size="small" color={gray400} />
                       </Box>
                     ) : playlistDownload.status === "downloading" ? (
-                      <Download size={24} color={gray400} />
+                      <Box className="size-6 items-center justify-center">
+                        <Spinner size="small" color="#8B5CF6" />
+                      </Box>
                     ) : playlistDownload.status === "all" ? (
                       <FadeOutScaleDown onPress={handleRemoveOfflinePress}>
-                        <DownloadedBadge size={24} />
+                        <DownloadedBadge size={22} />
                       </FadeOutScaleDown>
                     ) : (
                       <FadeOutScaleDown
                         onPress={handleSaveOfflinePress}
                         disabled={!isOnline}
                       >
-                        <Box className="size-6 rounded-full border-2 border-gray-200 items-center justify-center">
-                          <ArrowDown size={16} color={gray200} />
+                        <Box className="size-6 items-center justify-center">
+                          <Download size={20} color="white" />
                         </Box>
                       </FadeOutScaleDown>
                     ))}

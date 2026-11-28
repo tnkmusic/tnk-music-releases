@@ -126,7 +126,7 @@ export default function SearchResultListItem({
           ) : (
             <Box
               className={cn(
-                "w-16 h-16 aspect-square rounded-md bg-primary-600 items-center justify-center",
+                "w-16 h-16 aspect-square rounded-md bg-purple-950/60 border border-purple-500/20 items-center justify-center",
                 {
                   "rounded-full": type.id === "artist",
                 },
@@ -138,7 +138,7 @@ export default function SearchResultListItem({
           <VStack className="ml-4 flex-1">
             <Heading
               className={cn("text-white font-normal", {
-                "text-emerald-500": type.id === "song" && isCurrentTrack,
+                "text-purple-500": type.id === "song" && isCurrentTrack,
               })}
               numberOfLines={1}
             >

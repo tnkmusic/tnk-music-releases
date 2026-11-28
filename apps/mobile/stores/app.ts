@@ -198,6 +198,14 @@ interface AppStore {
   // already-downloaded tracks keep playing from wherever they were written.
   downloadLocationUri: string | null;
   setDownloadLocationUri: (downloadLocationUri: string | null) => void;
+  simultaneousDownloads: number;
+  setSimultaneousDownloads: (simultaneousDownloads: number) => void;
+  autoRetryFailedDownloads: boolean;
+  setAutoRetryFailedDownloads: (autoRetryFailedDownloads: boolean) => void;
+  autoDownloadQueued: boolean;
+  setAutoDownloadQueued: (autoDownloadQueued: boolean) => void;
+  confirmDeleteDownloads: boolean;
+  setConfirmDeleteDownloads: (confirmDeleteDownloads: boolean) => void;
   // Prefetch cache (issue #163). Speculative copies of upcoming queue tracks,
   // fetched with the *streaming* settings above so a cached track sounds exactly
   // like the stream it replaces. Unrelated to offline downloads, which are
@@ -283,10 +291,17 @@ interface AppStore {
   // (GitHub's 60 req/h unauthenticated limit).
   autoUpdateCheckEnabled: boolean;
   setAutoUpdateCheckEnabled: (enabled: boolean) => void;
+  notificationsEnabled: boolean;
+  setNotificationsEnabled: (enabled: boolean) => void;
+  crossfadeEnabled: boolean;
+  setCrossfadeEnabled: (enabled: boolean) => void;
   lastDismissedUpdateVersion: string | null;
   setLastDismissedUpdateVersion: (version: string | null) => void;
   lastUpdateCheckAt: number | null;
   setLastUpdateCheckAt: (timestamp: number | null) => void;
+  // User-controllable anonymous crash reporting preference (Sentry)
+  crashReportingEnabled: boolean;
+  setCrashReportingEnabled: (enabled: boolean) => void;
   // Live device orientation + window width, kept in sync by
   // services/orientation.ts. Transient device state (not persisted) — exposed
   // here so any screen can branch its layout on `isWideLayout` without each one
@@ -315,7 +330,7 @@ export const useAppBase = create<AppStore>()(
       setShowAddTab: (showAddTab: boolean) => {
         set({ showAddTab });
       },
-      showEmptyHomeSections: true,
+      showEmptyHomeSections: false,
       setShowEmptyHomeSections: (showEmptyHomeSections: boolean) => {
         set({ showEmptyHomeSections });
       },
@@ -438,6 +453,22 @@ export const useAppBase = create<AppStore>()(
       setDownloadLocationUri: (downloadLocationUri: string | null) => {
         set({ downloadLocationUri });
       },
+      simultaneousDownloads: 3,
+      setSimultaneousDownloads: (simultaneousDownloads: number) => {
+        set({ simultaneousDownloads });
+      },
+      autoRetryFailedDownloads: true,
+      setAutoRetryFailedDownloads: (autoRetryFailedDownloads: boolean) => {
+        set({ autoRetryFailedDownloads });
+      },
+      autoDownloadQueued: true,
+      setAutoDownloadQueued: (autoDownloadQueued: boolean) => {
+        set({ autoDownloadQueued });
+      },
+      confirmDeleteDownloads: true,
+      setConfirmDeleteDownloads: (confirmDeleteDownloads: boolean) => {
+        set({ confirmDeleteDownloads });
+      },
       trackCacheEnabled: true,
       setTrackCacheEnabled: (trackCacheEnabled: boolean) => {
         set({ trackCacheEnabled });
@@ -457,6 +488,10 @@ export const useAppBase = create<AppStore>()(
       autoSignOutOnServerUnreachable: false,
       setAutoSignOutOnServerUnreachable: (enabled: boolean) => {
         set({ autoSignOutOnServerUnreachable: enabled });
+      },
+      crashReportingEnabled: false,
+      setCrashReportingEnabled: (enabled: boolean) => {
+        set({ crashReportingEnabled: enabled });
       },
       scanOnWifiOnly: true,
       setScanOnWifiOnly: (enabled: boolean) => {
@@ -537,6 +572,14 @@ export const useAppBase = create<AppStore>()(
       autoUpdateCheckEnabled: true,
       setAutoUpdateCheckEnabled: (autoUpdateCheckEnabled: boolean) => {
         set({ autoUpdateCheckEnabled });
+      },
+      notificationsEnabled: true,
+      setNotificationsEnabled: (notificationsEnabled: boolean) => {
+        set({ notificationsEnabled });
+      },
+      crossfadeEnabled: false,
+      setCrossfadeEnabled: (crossfadeEnabled: boolean) => {
+        set({ crossfadeEnabled });
       },
       lastDismissedUpdateVersion: null,
       setLastDismissedUpdateVersion: (

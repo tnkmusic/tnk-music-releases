@@ -18,16 +18,17 @@ export default function AlbumListItemSkeleton({
         "mt-6": layout === "vertical" && index === 0,
         "mt-4": layout === "vertical",
         "mx-6": layout === "vertical",
-        "mr-6": layout === "horizontal",
-        "w-32": layout === "horizontal",
+        "mr-3.5": layout === "horizontal",
+        "w-36": layout === "horizontal",
         "flex-row items-center": layout === "vertical",
         "mb-4 px-2": layout === "grid",
       })}
     >
       <Box
-        className={cn("bg-primary-600 rounded-md aspect-square", {
+        className={cn("bg-primary-600 rounded-2xl aspect-square", {
           "w-full": layout === "grid",
-          "w-32 h-32": layout !== "grid",
+          "w-36 h-36": layout === "horizontal",
+          "w-32 h-32": layout === "vertical",
         })}
       >
         <Skeleton

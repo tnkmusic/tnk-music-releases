@@ -170,7 +170,14 @@ export interface Child {
   year?: number;
   mediaType?: string;
   channelCount?: number;
+  channels?: number;
   samplingRate?: number;
+  bitDepth?: number;
+  bitsPerSample?: number;
+  codec?: string;
+  profile?: string;
+  audioCodec?: string;
+  audioProfile?: string;
   played?: Date;
   genres?: { name: string }[];
   replayGain?: {
@@ -193,6 +200,12 @@ export interface Child {
   movements?: Movement[];
   bpm?: number;
   comment?: string;
+  description?: string;
+  tagProfile?: string;
+  isAtmos?: boolean;
+  is360RA?: boolean;
+  isMpegh?: boolean;
+  isDTSX?: boolean;
   moods?: string[];
 }
 

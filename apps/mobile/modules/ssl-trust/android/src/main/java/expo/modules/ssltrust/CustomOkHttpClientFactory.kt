@@ -43,31 +43,28 @@ class CustomOkHttpClientFactory(
   }
 
   /**
-   * Accepts trusted hosts even when the certificate CN/SAN doesn't match the
-   * hostname (common for self-signed certs accessed by IP / LAN name).
+   * Accepts trusted hosts when the certificate fingerprint explicitly matches
+   * the pinned fingerprint stored for that exact hostname.
    *
-   * The explicitly-trusted-host check runs FIRST: a self-signed cert's CN/SAN
-   * usually doesn't list the name it's reached by, so the platform default
-   * verifier returns false — or throws, which (if called first) would propagate
-   * out and fail the connection even though TLS trust already passed. So once a
-   * host is trusted we short-circuit to accept, and any default-verifier
-   * exception is swallowed rather than aborting the request.
+   * A certificate trusted for one host is NEVER accepted for a different host.
    */
   class CustomHostnameVerifier : HostnameVerifier {
     private val default = HttpsURLConnection.getDefaultHostnameVerifier()
 
     override fun verify(hostname: String, session: SSLSession): Boolean {
-      if (SslTrustStore.isCertificateTrusted(hostname)) return true
+      // 1. Check standard platform hostname verification first (SAN / CN matching)
       val def = try {
         default.verify(hostname, session)
       } catch (e: Exception) {
         false
       }
       if (def) return true
+
+      // 2. Strict TOFU check: must match the exact host AND the pinned fingerprint
       return try {
-        val cert = session.peerCertificates.firstOrNull() as? X509Certificate
-        cert != null &&
-          SslTrustStore.isFingerprintTrusted(SslTrustStore.getFingerprint(cert))
+        val cert = session.peerCertificates.firstOrNull() as? X509Certificate ?: return false
+        val fingerprint = SslTrustStore.getFingerprint(cert)
+        SslTrustStore.isCertificateTrustedForHost(hostname, fingerprint)
       } catch (e: Exception) {
         false
       }

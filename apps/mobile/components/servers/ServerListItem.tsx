@@ -291,7 +291,7 @@ export default function ServerListItem({ server }: ServerListItemProps) {
         className={cn(
           "bg-primary-600 p-4 w-full rounded-md border border-primary-600",
           {
-            "border-emerald-500": server.current,
+            "border-purple-500": server.current,
           },
         )}
       >
@@ -421,9 +421,9 @@ export default function ServerListItem({ server }: ServerListItemProps) {
             </FadeOutScaleDown>
             <FadeOutScaleDown
               onPress={handleConfirmSwitch}
-              className="items-center justify-center py-3 px-8 border border-emerald-500 bg-emerald-500 rounded-full ml-4"
+              className="items-center justify-center py-3 px-8 border border-purple-500 bg-purple-500 rounded-full ml-4"
             >
-              <Text className="text-primary-800 font-bold text-lg">
+              <Text className="text-white font-bold text-lg">
                 {t("app.servers.switchConfirm")}
               </Text>
             </FadeOutScaleDown>
@@ -463,9 +463,9 @@ export default function ServerListItem({ server }: ServerListItemProps) {
             </FadeOutScaleDown>
             <FadeOutScaleDown
               onPress={handleDeletePress}
-              className="items-center justify-center py-3 px-8 border border-emerald-500 bg-emerald-500 rounded-full ml-4"
+              className="items-center justify-center py-3 px-8 border border-red-500 bg-red-500 rounded-full ml-4"
             >
-              <Text className="text-primary-800 font-bold text-lg">
+              <Text className="text-white font-bold text-lg">
                 {t("app.shared.delete")}
               </Text>
             </FadeOutScaleDown>
@@ -531,9 +531,9 @@ export default function ServerListItem({ server }: ServerListItemProps) {
           <AlertDialogFooter className="items-center justify-center">
             <FadeOutScaleDown
               onPress={handleCloseManageUsersDialog}
-              className="items-center justify-center py-3 px-8 border border-emerald-500 bg-emerald-500 rounded-full"
+              className="items-center justify-center py-3 px-8 border border-purple-500 bg-purple-500 rounded-full"
             >
-              <Text className="text-primary-800 font-bold text-lg">
+              <Text className="text-white font-bold text-lg">
                 {t("app.shared.close")}
               </Text>
             </FadeOutScaleDown>
@@ -574,7 +574,7 @@ export default function ServerListItem({ server }: ServerListItemProps) {
                       isRequired={false}
                       className="my-4"
                     >
-                      <Input className="border border-primary-600 bg-primary-600 data-[focus=true]:border-emerald-500 data-[invalid=true]:border-red-500 rounded-md px-6 py-2">
+                      <Input className="border border-primary-600 bg-primary-600 data-[focus=true]:border-purple-500 data-[invalid=true]:border-red-500 rounded-md px-6 py-2">
                         <InputField
                           value={field.state.value}
                           onChangeText={field.handleChange}
@@ -597,7 +597,7 @@ export default function ServerListItem({ server }: ServerListItemProps) {
                       isRequired={false}
                       className="my-4"
                     >
-                      <Input className="border border-primary-600 bg-primary-600 data-[focus=true]:border-emerald-500 data-[invalid=true]:border-red-500 rounded-md px-6 py-2">
+                      <Input className="border border-primary-600 bg-primary-600 data-[focus=true]:border-purple-500 data-[invalid=true]:border-red-500 rounded-md px-6 py-2">
                         <UrlInputField
                           value={field.state.value}
                           onChangeText={field.handleChange}
@@ -694,9 +694,9 @@ export default function ServerListItem({ server }: ServerListItemProps) {
               onPress={() => {
                 isDirty ? form.handleSubmit() : undefined;
               }}
-              className="items-center justify-center py-3 px-8 border border-emerald-500 bg-emerald-500 rounded-full ml-4"
+              className="items-center justify-center py-3 px-8 border border-purple-500 bg-purple-500 rounded-full ml-4"
             >
-              <Text className="text-primary-800 font-bold text-lg">
+              <Text className="text-white font-bold text-lg">
                 {t("app.shared.save")}
               </Text>
             </FadeOutScaleDown>

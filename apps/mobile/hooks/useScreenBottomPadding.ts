@@ -1,4 +1,3 @@
-import { usePathname } from "expo-router";
 import { BottomTabBarHeightContext } from "expo-router/build/react-navigation/bottom-tabs";
 import { useContext } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,9 +6,9 @@ import {
   TRACK_SELECTION_BAR_GAP,
   TRACK_SELECTION_BAR_HEIGHT,
 } from "@/components/tracks/TrackSelectionBar";
+import { useIsMiniPlayerVisible } from "@/hooks/player";
 import useApp from "@/stores/app";
 import useTrackSelection from "@/stores/trackSelection";
-import { hidesFloatingPlayer } from "@/utils/floatingPlayerRoutes";
 
 // Gap reserved between the floating player and the last list item.
 const FLOATING_PLAYER_CONTENT_GAP = 24;
@@ -32,7 +31,7 @@ export function useScreenBottomPadding() {
   const isWideLayout = useApp((s) => s.isWideLayout);
   const insets = useSafeAreaInsets();
   const bottomTabBarHeight = useContext(BottomTabBarHeightContext);
-  const pathname = usePathname();
+  const isMiniPlayerVisible = useIsMiniPlayerVisible();
   // A third piece of conditional chrome: the multi-select bar stacks on top of
   // the player rather than replacing it, so while a selection is open every
   // screen owes it its height as well — otherwise the rows the user is picking
@@ -51,9 +50,7 @@ export function useScreenBottomPadding() {
   }
 
   const chromeBase = bottomTabBarHeight ?? insets.bottom;
-  const playerSpace = hidesFloatingPlayer(pathname)
-    ? 0
-    : FLOATING_PLAYER_HEIGHT;
+  const playerSpace = isMiniPlayerVisible ? FLOATING_PLAYER_HEIGHT : 0;
   if (playerSpace === 0 && !selectionActive) return chromeBase;
   // The gap is counted once, above whichever pieces of chrome are stacked.
   return (

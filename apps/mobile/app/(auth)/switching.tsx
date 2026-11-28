@@ -28,7 +28,9 @@ import { useServersBase } from "@/stores/servers";
 export default function SwitchingScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const [emerald] = Uniwind.getCSSVariable(["--color-emerald-500"]) as string[];
+  const [purple500] = Uniwind.getCSSVariable([
+    "--color-purple-500",
+  ]) as string[];
   const params = useLocalSearchParams<{
     serverId?: string;
     username?: string;
@@ -133,9 +135,9 @@ export default function SwitchingScreen() {
             </Text>
             <FadeOutScaleDown
               onPress={retry}
-              className="items-center justify-center px-6 py-3 rounded-md bg-emerald-500 mt-2"
+              className="items-center justify-center px-6 py-3 rounded-md bg-purple-500 active:bg-purple-600 mt-2"
             >
-              <Text className="text-primary-800 font-bold">
+              <Text className="text-white font-bold">
                 {t("app.serverSwitch.retry")}
               </Text>
             </FadeOutScaleDown>
@@ -147,7 +149,7 @@ export default function SwitchingScreen() {
           </VStack>
         ) : (
           <VStack className="items-center gap-4">
-            <Spinner size="large" color={emerald} />
+            <Spinner size="large" color={purple500 ?? "#8B5CF6"} />
             <Heading className="text-white text-xl text-center">
               {t("app.serverSwitch.title")}
             </Heading>

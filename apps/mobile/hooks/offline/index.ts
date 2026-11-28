@@ -12,6 +12,7 @@ export {
   type DownloadCollectionMeta,
   useCollectionDownload,
 } from "./useCollectionDownload";
+export { useDiskStorage } from "./useDiskStorage";
 export {
   type PickDownloadLocationResult,
   useDownloadLocation,

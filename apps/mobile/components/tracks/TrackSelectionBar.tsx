@@ -26,13 +26,12 @@ import {
   ToastTitle,
   useToast,
 } from "@/components/ui/toast";
-import { usePlayingTrack } from "@/hooks/player";
+import { useIsMiniPlayerVisible } from "@/hooks/player";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import useApp from "@/stores/app";
 import useQueue from "@/stores/queue";
 import useTrackSelection from "@/stores/trackSelection";
 import { childToTrack } from "@/utils/childToTrack";
-import { hidesFloatingPlayer } from "@/utils/floatingPlayerRoutes";
 import { TOAST_DURATION } from "@/utils/toastDuration";
 
 // Gap between the bar and whatever chrome sits below it.
@@ -86,14 +85,13 @@ export default function TrackSelectionBar() {
   const insets = useSafeAreaInsets();
   const isOnline = useIsOnline();
   const isWideLayout = useApp((state) => state.isWideLayout);
-  const playingTrack = usePlayingTrack();
 
   // The bar is mounted at the (app) layout, alongside the floating player and
   // outside the tab navigator — so, like the player, it can't measure the tab
   // bar through BottomTabBarHeightContext and has to stack the same constants
   // by hand. It stops above the player rather than replacing it, so playback
   // stays reachable while a selection is open.
-  const playerVisible = !!playingTrack && !hidesFloatingPlayer(pathname);
+  const playerVisible = useIsMiniPlayerVisible();
   const bottom = isWideLayout
     ? insets.bottom + 12
     : insets.bottom +
@@ -239,7 +237,7 @@ export default function TrackSelectionBar() {
                 testID="track-selection-select-all"
                 onPress={() => useTrackSelection.getState().selectAll()}
               >
-                <Text className="text-emerald-400">
+                <Text className="text-purple-400">
                   {t("app.tracks.selection.selectAll")}
                 </Text>
               </FadeOutScaleDown>
@@ -249,7 +247,7 @@ export default function TrackSelectionBar() {
                 testID="track-selection-deselect-all"
                 onPress={() => useTrackSelection.getState().deselectAll()}
               >
-                <Text className="text-emerald-400">
+                <Text className="text-purple-400">
                   {t("app.tracks.selection.deselectAll")}
                 </Text>
               </FadeOutScaleDown>

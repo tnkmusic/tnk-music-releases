@@ -44,7 +44,7 @@ export default function TabBar({
           <View
             className={cn(
               "h-0.5 w-full mt-1 rounded-full",
-              activeIndex === i ? "bg-emerald-500" : "bg-transparent",
+              activeIndex === i ? "bg-purple-500" : "bg-transparent",
             )}
           />
         </Pressable>

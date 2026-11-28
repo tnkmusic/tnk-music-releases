@@ -11,6 +11,9 @@ import { startLockScreenMirror } from "./services/playback/lockScreenMirror";
 // Decides when the unreachable-server recovery poll may run (foreground,
 // playing, or a car connected) — including on a headless car boot.
 import { startRecoveryPollGate } from "./services/recoveryPollGate";
+// Wires Android home-screen widgets outside React so headless playback updates
+// widget metadata and controls immediately.
+import { initWidget } from "./services/widget";
 
 try {
   startCarAutoSession();
@@ -28,4 +31,10 @@ try {
   startRecoveryPollGate();
 } catch (e) {
   console.warn("[network] failed to start recovery poll gate", e);
+}
+
+try {
+  initWidget();
+} catch (e) {
+  console.warn("[widget] failed to initialize bridge", e);
 }

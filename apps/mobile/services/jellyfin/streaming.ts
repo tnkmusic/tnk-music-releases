@@ -8,7 +8,7 @@ import { type StreamFormat, useAppBase } from "@/stores/app";
 import { useAuthBase } from "@/stores/auth";
 import type { QueueTrack } from "@/stores/queue";
 
-const client = process.env.EXPO_PUBLIC_CLIENT_NAME || "Wavio";
+const client = process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music";
 
 // Codec the decode-error fallback transcodes to — mirrors the Subsonic path's
 // FALLBACK_TRANSCODE_FORMAT (services/backend/streaming.ts).

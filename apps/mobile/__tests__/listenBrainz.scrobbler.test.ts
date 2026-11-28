@@ -184,7 +184,7 @@ describe("payload mapping", () => {
       recording_mbid: "mbid-1",
       duration_ms: 213_000,
       tracknumber: "3",
-      submission_client: "Wavio",
+      submission_client: "TnK Music",
       submission_client_version: "9.9.9",
     });
   });

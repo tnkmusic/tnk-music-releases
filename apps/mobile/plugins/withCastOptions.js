@@ -22,17 +22,17 @@ const {
 // therefore sit *before* "react-native-google-cast" in app.json's `plugins` so
 // that it runs after it and its meta-data value is the one left standing.
 
-const PACKAGE = "com.jmercier.wavio";
+const PACKAGE = "com.tnk.music";
 
 const packageOf = (config) => config.android?.package ?? PACKAGE;
 
 const forPackage = (source, pkg) =>
-  pkg === PACKAGE ? source : source.split(PACKAGE).join(pkg);
+  source.split("com.jmercier.wavio").join(pkg).split("com.tnk.music").join(pkg);
 
 const META_PROVIDER_CLASS =
   "com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME";
 
-const KT_OPTIONS_PROVIDER = `package com.jmercier.wavio.cast
+const KT_OPTIONS_PROVIDER = `package com.tnk.music.cast
 
 import android.content.Context
 import com.google.android.gms.cast.MediaMetadata

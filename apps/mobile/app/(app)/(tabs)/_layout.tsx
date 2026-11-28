@@ -1,6 +1,6 @@
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { LinearGradient } from "expo-linear-gradient";
 import { Tabs, useSegments } from "expo-router";
+import Download from "lucide-react-native/dist/esm/icons/download.mjs";
 import Home from "lucide-react-native/dist/esm/icons/house.mjs";
 import Library from "lucide-react-native/dist/esm/icons/library.mjs";
 import Plus from "lucide-react-native/dist/esm/icons/plus.mjs";
@@ -22,12 +22,32 @@ import OfflineBanner, {
 import { useIsOnline } from "@/hooks/useIsOnline";
 import useApp from "@/stores/app";
 
+// biome-ignore lint/suspicious/noExplicitAny: React Navigation tab button props pass internal elements
+function TabButton(props: any) {
+  const { children, style, ...rest } = props;
+
+  return (
+    <Pressable
+      {...rest}
+      android_ripple={{ color: "transparent" }}
+      style={[
+        style,
+        {
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          paddingVertical: 4,
+        },
+      ]}
+    >
+      {typeof children === "function" ? children({ pressed: false }) : children}
+    </Pressable>
+  );
+}
+
 export default function TabLayout() {
   const { t } = useTranslation();
-  const showAddTab = useApp((store) => store.showAddTab);
   const addBottomSheetRef = useRef<BottomSheetModal>(null);
-  const emerald = useCSSVariable("--color-emerald-500") as string | undefined;
-  const gray = useCSSVariable("--color-gray-200") as string | undefined;
   const primary600 = useCSSVariable("--color-primary-600") as
     | string
     | undefined;
@@ -76,50 +96,52 @@ export default function TabLayout() {
               }
             : {
                 position: "absolute",
-                borderTopWidth: 0,
-                elevation: 0,
-                shadowOpacity: 0,
-                // While offline, grow the tab bar so the offline banner sits inside
-                // the gradient just below the icons (icons stay put via paddingBottom).
-                ...(isOnline
-                  ? {}
-                  : {
-                      height:
-                        TAB_BAR_CONTENT_HEIGHT +
-                        insets.bottom +
-                        OFFLINE_BANNER_HEIGHT,
-                      paddingBottom: insets.bottom + OFFLINE_BANNER_HEIGHT,
-                    }),
-                // backgroundColor: "transparent",
+                left: 16,
+                right: 16,
+                bottom: insets.bottom > 0 ? insets.bottom : 12,
+                height:
+                  TAB_BAR_CONTENT_HEIGHT +
+                  (isOnline ? 0 : OFFLINE_BANNER_HEIGHT),
+                borderRadius: 26,
+                borderWidth: 1,
+                borderColor: "rgba(255, 255, 255, 0.08)",
+                backgroundColor: "transparent",
+                elevation: 8,
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.35,
+                shadowRadius: 12,
+                paddingBottom: 4,
+                paddingTop: 4,
               },
-          tabBarButton: (props) => (
-            <Pressable
-              {...(props as React.ComponentProps<typeof Pressable>)}
-              android_ripple={{ color: "transparent" }}
-            />
-          ),
+          tabBarButton: (props) =>
+            isWideLayout ? (
+              <Pressable
+                {...(props as React.ComponentProps<typeof Pressable>)}
+                android_ripple={{ color: "transparent" }}
+              />
+            ) : (
+              <TabButton {...props} />
+            ),
           tabBarBackground: () =>
             isWideLayout ? (
               <View style={{ flex: 1, backgroundColor: primary600 }}>
                 <OfflineBanner />
               </View>
             ) : (
-              <LinearGradient
-                colors={[
-                  "rgba(0,0,0, 0)",
-                  "rgba(0,0,0, 0.4)",
-                  "rgba(0,0,0, 0.6)",
-                  "rgba(0,0,0, 0.85)",
-                  "rgb(0,0,0, 0.9)",
-                ]}
-                style={{ height: "100%" }}
-                locations={[0, 0.1, 0.2, 0.5, 1]}
+              <View
+                style={{
+                  flex: 1,
+                  borderRadius: 26,
+                  backgroundColor: "rgba(18, 14, 28, 0.58)",
+                  overflow: "hidden",
+                }}
               >
                 <OfflineBanner />
-              </LinearGradient>
+              </View>
             ),
-          tabBarActiveTintColor: emerald,
-          tabBarInactiveTintColor: gray,
+          tabBarActiveTintColor: "#8B5CF6",
+          tabBarInactiveTintColor: "#A1A1AA",
           // The sidebar (uikit, horizontal) draws a rounded accent pill behind
           // the active item; make it transparent so only the tint color marks it.
           tabBarActiveBackgroundColor: isWideLayout ? "transparent" : undefined,
@@ -129,9 +151,7 @@ export default function TabLayout() {
           name="(home)"
           options={{
             title: t("app.home.tabTitle"),
-            tabBarIcon: ({ focused, color }) => (
-              <Home color={color} size={24} />
-            ),
+            tabBarIcon: ({ color }) => <Home color={color} size={22} />,
           }}
           listeners={({ navigation }) => ({
             tabPress: (e) => {
@@ -144,9 +164,7 @@ export default function TabLayout() {
           name="(search)"
           options={{
             title: t("app.search.title"),
-            tabBarIcon: ({ focused, color }) => (
-              <Search color={color} size={24} />
-            ),
+            tabBarIcon: ({ color }) => <Search color={color} size={22} />,
           }}
           listeners={({ navigation }) => ({
             tabPress: (e) => {
@@ -168,12 +186,23 @@ export default function TabLayout() {
           })}
         />
         <Tabs.Screen
+          name="(offline)"
+          options={{
+            title: t("app.offline.tabTitle", "Offline"),
+            tabBarIcon: ({ color }) => <Download color={color} size={22} />,
+          }}
+          listeners={({ navigation }) => ({
+            tabPress: (e) => {
+              e.preventDefault();
+              navigation.navigate("(offline)", { screen: "index" });
+            },
+          })}
+        />
+        <Tabs.Screen
           name="(library)"
           options={{
             title: t("app.library.title"),
-            tabBarIcon: ({ focused, color }) => (
-              <Library color={color} size={24} />
-            ),
+            tabBarIcon: ({ color }) => <Library color={color} size={22} />,
           }}
           listeners={({ navigation }) => ({
             tabPress: (e) => {
@@ -188,7 +217,7 @@ export default function TabLayout() {
             // Only set `href` to hide the tab; when shown, omit it so the
             // custom `tabBarButton` (which suppresses the Android ripple)
             // applies instead of expo-router's href-injected Pressable.
-            ...(showAddTab ? {} : { href: null as never }),
+            href: null as never,
             title: t("app.create.title"),
             tabBarIcon: ({ color }) => <Plus size={24} color={color} />,
           }}

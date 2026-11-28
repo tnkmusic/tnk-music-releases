@@ -137,3 +137,141 @@ function barOffset(width: number, bars: number): number {
 }
 
 const round = (v: number): number => Math.round(v * 10) / 10;
+
+export type MirroredWaveformBar = {
+  x: number;
+  topH: number;
+  bottomH: number;
+};
+
+export type MirroredWaveform = {
+  upperPath: string;
+  reflectionPath: string;
+  centerLine: { x1: number; y1: number; x2: number; y2: number };
+  barsData: MirroredWaveformBar[];
+};
+
+/**
+ * Build mirrored waveform paths: rounded upper bars, a thin center line, and
+ * a vertically mirrored lower reflection that can be faded to transparent.
+ */
+export function buildMirroredWaveform(
+  peaks: Uint8Array,
+  width: number,
+): MirroredWaveform {
+  const bars = barCountForWidth(width);
+  const centerY = 24;
+  if (bars === 0 || peaks.length === 0) {
+    return {
+      upperPath: "",
+      reflectionPath: "",
+      centerLine: { x1: 0, y1: centerY, x2: 0, y2: centerY },
+      barsData: [],
+    };
+  }
+
+  const reference = percentile(peaks, REFERENCE_PERCENTILE);
+  const raw = downsample(peaks, bars);
+  const shaped = smooth(
+    raw.map((v) => (reference > 0 ? clamp01((v / reference) ** GAMMA) : 0)),
+  );
+
+  const maxTop = 19;
+  const minTop = 2;
+  const reflectionRatio = 0.45;
+  const offset = barOffset(width, bars);
+
+  const upperSegments: string[] = [];
+  const reflectionSegments: string[] = [];
+  const barsData: MirroredWaveformBar[] = [];
+
+  for (let i = 0; i < bars; i++) {
+    const topH = minTop + (maxTop - minTop) * shaped[i];
+    const bottomH = Math.max(1.5, topH * reflectionRatio);
+    const x = offset + i * BAR_PITCH + BAR_WIDTH / 2;
+    const rx = round(x);
+
+    barsData.push({
+      x: rx,
+      topH: round(topH),
+      bottomH: round(bottomH),
+    });
+
+    upperSegments.push(
+      `M${rx} ${round(centerY - 1.5)}V${round(centerY - 1.5 - topH)}`,
+    );
+    reflectionSegments.push(
+      `M${rx} ${round(centerY + 1.5)}V${round(centerY + 1.5 + bottomH)}`,
+    );
+  }
+
+  const firstX = offset + BAR_WIDTH / 2;
+  const lastX = offset + (bars - 1) * BAR_PITCH + BAR_WIDTH / 2;
+
+  return {
+    upperPath: upperSegments.join(""),
+    reflectionPath: reflectionSegments.join(""),
+    centerLine: {
+      x1: round(firstX - 1),
+      y1: centerY,
+      x2: round(lastX + 1),
+      y2: centerY,
+    },
+    barsData,
+  };
+}
+
+/** Placeholder mirrored waveform while peaks are still computing. */
+export function buildMirroredPlaceholder(width: number): MirroredWaveform {
+  const bars = barCountForWidth(width);
+  const centerY = 24;
+  if (bars === 0) {
+    return {
+      upperPath: "",
+      reflectionPath: "",
+      centerLine: { x1: 0, y1: centerY, x2: 0, y2: centerY },
+      barsData: [],
+    };
+  }
+
+  const maxTop = 19;
+  const minTop = 2;
+  const topH = minTop + (maxTop - minTop) * PLACEHOLDER_FRACTION;
+  const bottomH = Math.max(1.5, topH * 0.45);
+  const offset = barOffset(width, bars);
+
+  const upperSegments: string[] = [];
+  const reflectionSegments: string[] = [];
+  const barsData: MirroredWaveformBar[] = [];
+
+  for (let i = 0; i < bars; i++) {
+    const x = offset + i * BAR_PITCH + BAR_WIDTH / 2;
+    const rx = round(x);
+    barsData.push({
+      x: rx,
+      topH: round(topH),
+      bottomH: round(bottomH),
+    });
+    upperSegments.push(
+      `M${rx} ${round(centerY - 1.5)}V${round(centerY - 1.5 - topH)}`,
+    );
+    reflectionSegments.push(
+      `M${rx} ${round(centerY + 1.5)}V${round(centerY + 1.5 + bottomH)}`,
+    );
+  }
+
+  const firstX = offset + BAR_WIDTH / 2;
+  const lastX = offset + (bars - 1) * BAR_PITCH + BAR_WIDTH / 2;
+
+  return {
+    upperPath: upperSegments.join(""),
+    reflectionPath: reflectionSegments.join(""),
+    centerLine: {
+      x1: round(firstX - 1),
+      y1: centerY,
+      x2: round(lastX + 1),
+      y2: centerY,
+    },
+    barsData,
+  };
+}

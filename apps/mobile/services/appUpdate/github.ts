@@ -3,8 +3,12 @@ import * as Application from "expo-application";
 import type { GithubRelease } from "@/services/appUpdate/types";
 import { reportError } from "@/services/errorReporting";
 
-// The repository whose releases drive the in-app updater.
-const REPO = "Joel-Mercier/wavio";
+// Optional override for private or custom release repositories.
+export const UPDATE_REPO = process.env.EXPO_PUBLIC_UPDATE_REPO || "";
+
+// Official TnK backup repository. This is used only when the update server
+// cannot provide a valid manifest.
+export const GITHUB_BACKUP_REPO = "nirmal-simats/tnk-music-releases";
 
 const githubApi = axios.create({
   baseURL: "https://api.github.com",
@@ -12,33 +16,31 @@ const githubApi = axios.create({
   headers: {
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": `Wavio/${Application.nativeApplicationVersion ?? "0.0.0"}`,
+    "User-Agent": `TnKMusic/${Application.nativeApplicationVersion ?? "0.0.0"}`,
   },
 });
 
-// GitHub throttles unauthenticated callers to 60 requests/hour *per IP*, and
-// answers over quota with 403 (429 on some paths). Carrier-grade NAT puts many
-// users behind one egress IP, so this fires for people whose own device has
-// asked once — it describes GitHub's quota, not a bug here, and there is
-// nothing to fix on our side. Exported so the caller can back off instead of
-// re-asking on the next launch, which would only spend more of the same quota.
 export function isGithubRateLimited(error: unknown): boolean {
   if (!axios.isAxiosError(error)) return false;
   const status = error.response?.status;
   return status === 403 || status === 429;
 }
 
-// Fetches the latest published (non-draft, non-prerelease) release. Returns null
-// for a "no applicable release" outcome (repo has no releases → 404, or a shape
-// we don't recognise). A real failure (offline, network blip, rate-limited)
-// THROWS so the caller can tell "up to date" apart from "couldn't check" — and,
-// crucially, so a transient blip on the launch auto-check isn't recorded as a
-// successful check that then suppresses the retry for hours.
-export async function fetchLatestRelease(): Promise<GithubRelease | null> {
+// An explicit repo argument takes priority. Without one, preserve the existing
+// environment-variable behavior used by the current tests and configurations.
+export async function fetchLatestRelease(
+  repoOverride?: string,
+): Promise<GithubRelease | null> {
+  const repo =
+    repoOverride || process.env.EXPO_PUBLIC_UPDATE_REPO || UPDATE_REPO;
+
+  if (!repo) return null;
+
   try {
     const { data } = await githubApi.get<GithubRelease>(
-      `/repos/${REPO}/releases/latest`,
+      `/repos/${repo}/releases/latest`,
     );
+
     if (!data || typeof data.tag_name !== "string") return null;
     if (data.draft || data.prerelease) return null;
     return data;
@@ -46,22 +48,21 @@ export async function fetchLatestRelease(): Promise<GithubRelease | null> {
     const status = axios.isAxiosError(error)
       ? error.response?.status
       : undefined;
-    // Being over GitHub's quota is not reportable (see isGithubRateLimited); it
-    // still throws, so the update check reports "couldn't check" as it would for
-    // any other failure.
+
     if (!isGithubRateLimited(error)) {
       reportError(error, {
         area: "api",
         api: "github",
-        endpoint: `/repos/${REPO}/releases/latest`,
+        endpoint: `/repos/${repo}/releases/latest`,
         status,
         notFoundIsExpected: true,
       });
     }
-    // No published releases yet — a legitimate "nothing to update to".
+
     if (status === 404) return null;
     throw error;
   }
 }
 
-export const releasesPageUrl = `https://github.com/${REPO}/releases`;
+export const releasesPageUrl =
+  `https://github.com/${UPDATE_REPO || GITHUB_BACKUP_REPO}/releases`;

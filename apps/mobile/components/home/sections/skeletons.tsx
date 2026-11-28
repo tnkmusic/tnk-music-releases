@@ -4,6 +4,7 @@ import SongCardSkeleton from "@/components/home/sections/SongCardSkeleton";
 import InternetRadioStationListItemSkeleton from "@/components/internetRadioStations/InternetRadioStationListItemSkeleton";
 import PlaylistListItemSkeleton from "@/components/playlists/PlaylistListItemSkeleton";
 import PodcastSeriesListItemSkeleton from "@/components/podcasts/PodcastSeriesListItemSkeleton";
+import TrackListItemSkeleton from "@/components/tracks/TrackListItemSkeleton";
 import { loadingData } from "@/utils/loadingData";
 
 // Carousel skeletons take no data, so the elements are built once at module
@@ -69,5 +70,13 @@ export const SONG_CAROUSEL_SKELETON = PLACEHOLDERS.map((_, index) => (
   <SongCardSkeleton
     // biome-ignore lint/suspicious/noArrayIndexKey: skeleton
     key={`song-skeleton-${index}`}
+  />
+));
+
+export const TRACK_LIST_SKELETON = loadingData(5).map((_, index) => (
+  <TrackListItemSkeleton
+    // biome-ignore lint/suspicious/noArrayIndexKey: skeleton
+    key={`track-skeleton-${index}`}
+    index={index}
   />
 ));

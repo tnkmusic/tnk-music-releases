@@ -1,344 +1,312 @@
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import type { LegendListRef } from "@legendapp/list/react-native";
-import { AnimatedLegendList } from "@legendapp/list/reanimated";
-import { useQueryClient } from "@tanstack/react-query";
+import { LegendList } from "@legendapp/list/react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import ArrowDown from "lucide-react-native/dist/esm/icons/arrow-down.mjs";
-import ArrowUp from "lucide-react-native/dist/esm/icons/arrow-up.mjs";
-import LayoutGrid from "lucide-react-native/dist/esm/icons/layout-grid.mjs";
-import List from "lucide-react-native/dist/esm/icons/list.mjs";
+import AudioLines from "lucide-react-native/dist/esm/icons/audio-lines.mjs";
+import Check from "lucide-react-native/dist/esm/icons/check.mjs";
+import ChevronRight from "lucide-react-native/dist/esm/icons/chevron-right.mjs";
+import Folder from "lucide-react-native/dist/esm/icons/folder.mjs";
+import Heart from "lucide-react-native/dist/esm/icons/heart.mjs";
+import LibraryBig from "lucide-react-native/dist/esm/icons/library-big.mjs";
 import Plus from "lucide-react-native/dist/esm/icons/plus.mjs";
 import Search from "lucide-react-native/dist/esm/icons/search.mjs";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { type LayoutChangeEvent, useWindowDimensions } from "react-native";
-import Animated, {
-  Extrapolation,
-  interpolate,
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
-  useSharedValue,
-} from "react-native-reanimated";
+import Users from "lucide-react-native/dist/esm/icons/users.mjs";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Pressable, RefreshControl, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Uniwind } from "uniwind";
 import AddBottomSheet from "@/components/AddBottomSheet";
-import EmptyDisplay from "@/components/EmptyDisplay";
-import ErrorDisplay from "@/components/ErrorDisplay";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import LibraryListItem, {
   type Favorites,
   type LibraryAllAlbums,
   type LibraryAllArtists,
   type LibraryAllTracks,
+  type LibraryDownloaded,
   type LibraryFolder,
   type LibraryPodcast,
   type LibraryRadioStation,
 } from "@/components/library/LibraryListItem";
 import LibraryListItemSkeleton from "@/components/library/LibraryListItemSkeleton";
-import SortOptionsSheet, {
-  useSortFieldLabel,
-} from "@/components/SortOptionsSheet";
-import TabHeaderGradient, {
-  TabHeaderGradientBackdrop,
-  tabHeaderTintAt,
-} from "@/components/TabHeaderGradient";
-import { Avatar, AvatarFallbackText } from "@/components/ui/avatar";
-import { Badge, BadgeText } from "@/components/ui/badge";
 import { Box } from "@/components/ui/box";
-import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
-import { ScrollView } from "@/components/ui/scroll-view";
 import { Text } from "@/components/ui/text";
-import { useMusicFolders } from "@/hooks/backend/useBrowsing";
-import { useStarred2 } from "@/hooks/backend/useLists";
+import { VStack } from "@/components/ui/vstack";
+import { useArtists, useMusicFolders } from "@/hooks/backend/useBrowsing";
+import { useAlbumList2, useStarred2 } from "@/hooks/backend/useLists";
+import { useGetScanStatus } from "@/hooks/backend/useMediaLibraryScanning";
 import { usePlaylists } from "@/hooks/backend/usePlaylists";
 import {
-  isCollectionAvailableOffline,
   useDownloadedCollections,
-  useHasDownloadedTracks,
+  useDownloadedTracksCount,
+  useOfflineAlbums,
+  useOfflineArtists,
+  useOfflineTracks,
+  useTotalDownloadSize,
 } from "@/hooks/offline";
-import { useAlbumScreenLayout } from "@/hooks/useAlbumScreenLayout";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import {
   useScopedPodcastFavorites,
   useSyncServerPodcastFavorites,
 } from "@/hooks/usePodcastFavorites";
-import {
-  useScopedRadioFavorites,
-  useSyncServerRadioFavorites,
-} from "@/hooks/useRadioFavorites";
+import { useSyncServerRadioFavorites } from "@/hooks/useRadioFavorites";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { isNetworkNoise } from "@/services/errorReporting";
 import type {
   AlbumID3,
   ArtistID3,
   Playlist,
 } from "@/services/openSubsonic/types";
-import useApp, {
-  type LibraryBucketFilter,
-  type LibraryFilter,
-  type LibrarySortField,
-} from "@/stores/app";
 import useAuth from "@/stores/auth";
 import { useCurrentMusicFolderId } from "@/stores/musicFolders";
 import usePodcasts from "@/stores/podcasts";
-import { gridColumnCount } from "@/utils/grid";
+import { niceBytes } from "@/utils/fileSize";
 import { loadingData } from "@/utils/loadingData";
-import { parseSortType, sortItems } from "@/utils/sort";
 import { cn } from "@/utils/tailwind";
 
+export type LibraryCategory = "playlists" | "albums" | "artists" | "podcasts";
 export type LibraryLayout = "list" | "grid";
 
-const AnimatedBox = Animated.createAnimatedComponent(Box);
-
-// Space left above the filter row once it's pinned at the top, matching the
-// search screen: the header stops collapsing this many px short of the title's
-// full height (the title has faded out by then, so it reads as plain padding).
-const PINNED_TOP_GAP = 16;
-
-// Depth of the filter row below the safe-area top, used to blend its edge fades
-// into the header gradient rather than into black. Taken at the midpoint of the
-// header's collapse travel (~103px expanded, ~31px pinned) so neither extreme is
-// off by more than a few RGB units — the alternative, animating the gradient's
-// colors, is not worth it for a 24px sliver.
-const FILTER_ROW_DEPTH = 67;
-
-// The list mixes artists, albums, playlists, podcasts, radio stations and
-// folders, so only these two fields mean anything across every row.
-const LIBRARY_SORT_FIELDS: LibrarySortField[] = ["addedAt", "alphabetical"];
-
-// "downloaded" is not a bucket of its own: only albums and playlists exist as
-// offline collections (`OfflineCollection.kind`), so it narrows those two and
-// hides every other bucket instead of listing it unfiltered.
-const DOWNLOADABLE_FILTERS: LibraryBucketFilter[] = ["albums", "playlists"];
-
-// Canonical badge order; "downloaded" is placed separately since it depends on
-// connectivity and on whether it is active.
-const LIBRARY_FILTERS: LibraryBucketFilter[] = [
-  "playlists",
-  "albums",
-  "artists",
-  "podcasts",
-  "radioStations",
-  "folders",
-];
-
 export default function LibraryScreen() {
-  const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
-  const { t } = useTranslation();
-  const setShowDrawer = useApp((store) => store.setShowDrawer);
-  const username = useAuth((store) => store.username);
-  const isWideLayout = useApp((store) => store.isWideLayout);
-  const capabilities = useCapabilities();
   const router = useRouter();
-  const sort = useApp((store) => store.librarySort);
-  const setSort = useApp((store) => store.setLibrarySort);
-  const sortFieldLabel = useSortFieldLabel();
-  const { layout, toggle: handleLayoutPress } =
-    useAlbumScreenLayout("library-index");
-  const filter = useApp((store) => store.libraryFilter);
-  const setFilter = useApp((store) => store.setLibraryFilter);
+  const insets = useSafeAreaInsets();
+  const screenBottomPadding = useScreenBottomPadding();
+
+  const username = useAuth((store) => store.username);
+  const musicFolderId = useCurrentMusicFolderId();
+  const isOnline = useIsOnline();
+  const capabilities = useCapabilities();
+
+  // Active Category Filter
+  const [activeCategory, setActiveCategory] =
+    useState<LibraryCategory>("playlists");
+
+  // Podcast capability
   const taddyPodcastsApiKey = usePodcasts((store) => store.taddyPodcastsApiKey);
   const taddyPodcastsUserId = usePodcasts((store) => store.taddyPodcastsUserId);
   const favoritePodcasts = useScopedPodcastFavorites();
   const podcastsEnabled = Boolean(taddyPodcastsApiKey && taddyPodcastsUserId);
-  // Show the Podcasts bucket when Taddy is configured OR the server hosts
-  // podcast channels (opensubsonic capability).
   const showPodcasts = podcastsEnabled || capabilities.podcasts;
-  const favoriteRadioStations = useScopedRadioFavorites();
+
   useSyncServerRadioFavorites();
   useSyncServerPodcastFavorites();
-  const screenBottomPadding = useScreenBottomPadding();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const gridColumns =
-    layout === "grid"
-      ? gridColumnCount(width, {
-          minItemWidth: 160,
-          minColumns: 3,
-          maxColumns: 5,
-        })
-      : 1;
-  const bottomSheetModalRef = useRef<BottomSheetModal>(null);
-  const bottomSheetModalSortRef = useRef<BottomSheetModal>(null);
-  const filterScrollRef = useRef<ScrollView>(null);
-  const listRef = useRef<LegendListRef>(null);
-  const musicFolderId = useCurrentMusicFolderId();
-  const isOnline = useIsOnline();
-  const queryClient = useQueryClient();
+
+  // Downloads data
   const downloadedCollections = useDownloadedCollections();
-  const hasDownloadedTracks = useHasDownloadedTracks();
+  const downloadedCount = useDownloadedTracksCount();
+  const totalDownloadSize = useTotalDownloadSize();
+
+  // Backend queries
   const {
     data: starredData,
-    isLoading: isLoadingStarred,
-    isFetching: isFetchingStarred,
-    error: starredError,
+    isRefetching: isRefetchingStarred,
     refetch: refetchStarred,
   } = useStarred2({ musicFolderId });
+
   const {
     data: playlistsData,
     isLoading: isLoadingPlaylists,
-    isFetching: isFetchingPlaylists,
-    error: playlistsError,
+    isRefetching: isRefetchingPlaylists,
     refetch: refetchPlaylists,
   } = usePlaylists({});
+
+  const {
+    data: albumListData,
+    isLoading: isLoadingAlbums,
+    isRefetching: isRefetchingAlbums,
+    refetch: refetchAlbums,
+  } = useAlbumList2(
+    { type: "alphabeticalByName", size: 100, musicFolderId },
+    { enabled: isOnline },
+  );
+
   const {
     data: musicFoldersData,
-    isFetching: isFetchingMusicFolders,
+    isRefetching: isRefetchingFolders,
     refetch: refetchMusicFolders,
   } = useMusicFolders();
 
-  // Active filters slide to the front so the one in use is never buried at the
-  // end of a scrolled-off row; deselecting drops the badge back into its
-  // canonical spot. Offline that spot is first for "downloaded" (the most
-  // useful filter with no server), last when online. The sort is stable, so
-  // badges keep their relative order within the active / inactive groups.
-  const orderedFilters = useMemo(() => {
-    const options = LIBRARY_FILTERS.filter(
-      (option) => option !== "podcasts" || showPodcasts,
-    );
-    const withDownloaded: LibraryFilter[] = isOnline
-      ? [...options, "downloaded"]
-      : ["downloaded", ...options];
-    return withDownloaded.sort(
-      (a, b) => Number(filter.includes(b)) - Number(filter.includes(a)),
-    );
-  }, [filter, isOnline, showPodcasts]);
+  const {
+    data: artistsData,
+    isLoading: isLoadingArtists,
+    refetch: refetchArtists,
+  } = useArtists({ musicFolderId }, { enabled: isOnline });
 
-  const handleFilterPress = (type: LibraryFilter) => {
-    setFilter(
-      filter.includes(type)
-        ? filter.filter((f) => f !== type)
-        : [...filter, type],
-    );
-  };
+  const { data: scanStatusData, refetch: refetchScanStatus } =
+    useGetScanStatus();
 
+  // Offline fallback datasets
+  const offlineAlbums = useOfflineAlbums(!isOnline);
+  const offlineArtists = useOfflineArtists(!isOnline);
+  const offlineTracks = useOfflineTracks(!isOnline);
+
+  const offlineArtistCount = useMemo(() => {
+    return (
+      offlineArtists?.artists?.index?.reduce(
+        (acc, idx) => acc + (idx.artist?.length || 0),
+        0,
+      ) || 0
+    );
+  }, [offlineArtists]);
+
+  // Deriving real application counts for the 6 cards:
+  const favoriteCount = starredData?.starred2?.song?.length || 0;
+
+  const totalAlbums = useMemo(() => {
+    if (!isOnline) return offlineAlbums?.length || 0;
+    const fromList = albumListData?.albumList2?.album?.length || 0;
+    const fromArtists =
+      artistsData?.artists?.index?.reduce(
+        (acc, idx) =>
+          acc +
+          (idx.artist?.reduce((a, art) => a + (art.albumCount || 0), 0) || 0),
+        0,
+      ) || 0;
+    return Math.max(fromList, fromArtists, offlineAlbums?.length || 0);
+  }, [albumListData, artistsData, isOnline, offlineAlbums]);
+
+  const totalArtists = useMemo(() => {
+    if (!isOnline) return offlineArtistCount;
+    const count =
+      artistsData?.artists?.index?.reduce(
+        (acc, idx) => acc + (idx.artist?.length || 0),
+        0,
+      ) || 0;
+    return count > 0 ? count : offlineArtistCount;
+  }, [artistsData, isOnline, offlineArtistCount]);
+
+  const totalSongs =
+    scanStatusData?.scanStatus?.count ?? offlineTracks?.length ?? 0;
+
+  const folderCount =
+    musicFoldersData?.musicFolders?.musicFolder?.length ||
+    scanStatusData?.scanStatus?.folderCount ||
+    1;
+
+  // Category filter items
+  const categoryFilters: { id: LibraryCategory; label: string }[] =
+    useMemo(() => {
+      const list: { id: LibraryCategory; label: string }[] = [
+        { id: "playlists", label: "Playlists" },
+        { id: "albums", label: "Albums" },
+        { id: "artists", label: "Artists" },
+      ];
+      if (showPodcasts) {
+        list.push({ id: "podcasts", label: "Podcasts" });
+      }
+      return list;
+    }, [showPodcasts]);
+
+  // Bottom Sheet Ref for Add (+)
+  const bottomSheetModalRef = useRef<BottomSheetModal>(null);
   const handlePresentModalPress = useCallback(() => {
     bottomSheetModalRef.current?.present();
   }, []);
 
-  const handlePresentSortModalPress = useCallback(() => {
-    bottomSheetModalSortRef.current?.present();
-  }, []);
+  // Search action: opens the existing music search screen
+  const handleSearchPress = useCallback(() => {
+    router.navigate("/(app)/(tabs)/(search)");
+  }, [router]);
 
-  const handleSearchPress = () => {
-    router.navigate("/(app)/(tabs)/(library)/search");
-  };
-
-  const data = useMemo(() => {
-    const hasServerData = Boolean(
-      starredData?.starred2 || playlistsData?.playlists,
-    );
-    // Online with nothing loaded yet → null so the skeleton placeholders show.
-    // Offline we keep going so saved collections (and podcasts/radio from local
-    // stores) still render even without a cached server list.
-    if (!hasServerData && isOnline) {
-      return null;
+  // Profile action: opens user profile or servers screen
+  const handleProfilePress = useCallback(() => {
+    if (username) {
+      router.navigate({
+        pathname: "/profile/[username]",
+        params: { username },
+      });
+    } else {
+      router.navigate("/servers");
     }
+  }, [username, router]);
 
-    const downloadedFilter = filter.includes("downloaded");
-    const bucketFilters = filter.filter((f) => f !== "downloaded");
+  const isRefreshing =
+    isRefetchingPlaylists ||
+    isRefetchingStarred ||
+    isRefetchingFolders ||
+    isRefetchingAlbums;
 
-    const favoritesItem = {
-      id: "favorites",
-      name: "Favorites",
-      isFavorites: true,
-      songCount: starredData?.starred2?.song?.length || 0,
-    };
-    const allArtistsItem = {
-      id: "all-artists",
-      name: "All artists",
-      isAllArtists: true,
-    };
-    const allAlbumsItem = {
-      id: "all-albums",
-      name: "All albums",
-      isAllAlbums: true,
-    };
-    const allTracksItem = {
-      id: "all-tracks",
-      name: "All tracks",
-      isAllTracks: true,
-    };
+  const handleRefresh = useCallback(() => {
+    refetchPlaylists();
+    refetchStarred();
+    refetchAlbums();
+    refetchMusicFolders();
+    refetchArtists();
+    refetchScanStatus();
+  }, [
+    refetchPlaylists,
+    refetchStarred,
+    refetchAlbums,
+    refetchMusicFolders,
+    refetchArtists,
+    refetchScanStatus,
+  ]);
 
-    // Offline only: merge saved collections into their bucket so downloaded
-    // playlists/albums appear even when the server list query isn't cached.
-    // Deduped by id (server entry wins, since it carries richer metadata).
-    const mergeOffline = <T extends { id: string }>(
+  // Merge offline collections
+  const mergeOffline = useCallback(
+    <T extends { id: string }>(
       serverItems: T[],
       kind: "playlist" | "album",
     ): T[] => {
-      let merged = serverItems;
-      if (!isOnline) {
-        const ids = new Set(serverItems.map((item) => item.id));
-        const offlineItems = downloadedCollections
-          .filter((c) => c.kind === kind && !ids.has(c.id))
-          .map((c) =>
-            kind === "playlist"
-              ? {
-                  id: c.id,
-                  name: c.name,
-                  songCount: c.songCount,
-                  coverArt: c.coverArt,
-                  owner: c.owner,
-                  created: c.savedAt,
-                }
-              : {
-                  id: c.id,
-                  name: c.name,
-                  songCount: c.songCount,
-                  coverArt: c.coverArt,
-                  artist: c.artist,
-                  artistId: c.artistId,
-                  year: c.year,
-                  created: c.savedAt,
-                },
-          ) as unknown as T[];
-        merged = [...serverItems, ...offlineItems];
-      }
-      if (downloadedFilter) {
-        // Same criterion as the row's downloaded badge, so the filter can never
-        // hide a row that is badged as downloaded.
-        merged = merged.filter((item) =>
-          isCollectionAvailableOffline(queryClient, kind, item.id),
-        );
-      }
-      return merged;
-    };
+      if (isOnline) return serverItems;
+      const ids = new Set(serverItems.map((item) => item.id));
+      const offlineItems = downloadedCollections
+        .filter((c) => c.kind === kind && !ids.has(c.id))
+        .map((c) =>
+          kind === "playlist"
+            ? {
+                id: c.id,
+                name: c.name,
+                songCount: c.songCount,
+                coverArt: c.coverArt,
+                owner: c.owner,
+                created: c.savedAt,
+              }
+            : {
+                id: c.id,
+                name: c.name,
+                songCount: c.songCount,
+                coverArt: c.coverArt,
+                artist: c.artist,
+                artistId: c.artistId,
+                year: c.year,
+                created: c.savedAt,
+              },
+        ) as unknown as T[];
+      return [...serverItems, ...offlineItems];
+    },
+    [isOnline, downloadedCollections],
+  );
 
-    // "downloaded" combines with the bucket filters instead of adding a bucket,
-    // so a bucket shows only when it is selected AND (when "downloaded" is on)
-    // it can hold downloaded content — never one filter OR the other.
-    const noBucketFilter = bucketFilters.length === 0;
-    const showBucket = (bucket: LibraryBucketFilter) =>
-      (noBucketFilter || bucketFilters.includes(bucket)) &&
-      (!downloadedFilter || DOWNLOADABLE_FILTERS.includes(bucket));
-
-    let data = [];
-    if (showBucket("artists") && starredData?.starred2?.artist) {
-      data.push(starredData.starred2.artist);
-    }
-    if (showBucket("albums")) {
-      data.push(mergeOffline(starredData?.starred2?.album ?? [], "album"));
-    }
-    if (showBucket("playlists")) {
-      // Favorites is a browse entry, not a downloadable collection.
-      if (
-        bucketFilters.includes("playlists") &&
-        hasServerData &&
-        !downloadedFilter
-      ) {
-        data.push(favoritesItem);
-      }
-      data.push(
-        mergeOffline(playlistsData?.playlists?.playlist ?? [], "playlist"),
+  const artistsList = useMemo(() => {
+    if (isOnline) {
+      return (
+        artistsData?.artists?.index?.flatMap((idx) => idx.artist ?? []) ?? []
       );
     }
-    if (showPodcasts && showBucket("podcasts")) {
-      data.push(
-        favoritePodcasts.map((p) => ({
+    return (
+      offlineArtists?.artists?.index?.flatMap((idx) => idx.artist ?? []) ?? []
+    );
+  }, [isOnline, artistsData, offlineArtists]);
+
+  // Content items for the active category
+  const dynamicItems = useMemo(() => {
+    switch (activeCategory) {
+      case "playlists": {
+        const raw = playlistsData?.playlists?.playlist ?? [];
+        return mergeOffline(raw, "playlist");
+      }
+      case "albums": {
+        const raw = isOnline
+          ? (albumListData?.albumList2?.album ?? [])
+          : (offlineAlbums ?? []);
+        return mergeOffline(raw, "album");
+      }
+      case "artists": {
+        return artistsList;
+      }
+      case "podcasts": {
+        return favoritePodcasts.map((p) => ({
           id: p.uuid,
           name: p.name,
           isPodcast: true,
@@ -348,358 +316,429 @@ export default function LibraryScreen() {
           podcastSource: p.source,
           coverArt: p.coverArt,
           url: p.url,
-        })),
-      );
-    }
-    if (showBucket("radioStations")) {
-      data.push(
-        favoriteRadioStations.map((r) => ({
-          id: r.id,
-          name: r.name,
-          isRadioStation: true,
-          imageUrl: r.imageUrl,
-          streamUrl: r.streamUrl,
-          homePageUrl: r.homePageUrl,
-          tags: r.tags,
-          source: r.source,
-          dateAdded: r.dateAdded,
-        })),
-      );
-    }
-    if (showBucket("folders") && musicFoldersData?.musicFolders?.musicFolder) {
-      data.push(
-        musicFoldersData.musicFolders.musicFolder.map((f) => ({
-          id: String(f.id),
-          name: f.name ?? `Library ${f.id}`,
-          isFolder: true,
-        })),
-      );
-    }
-    data = data.flat();
-    // Each row shape carries at most one of these dates; 0 (rather than
-    // undefined) keeps undated rows sorting as "oldest" instead of being pinned
-    // last, which is how this list has always behaved.
-    const sortTime = (item: (typeof data)[number]) => {
-      const value =
-        ("starred" in item ? item.starred : undefined) ??
-        ("created" in item ? item.created : undefined);
-      if (value) return new Date(value).getTime();
-      if ("dateAdded" in item && typeof item.dateAdded === "number") {
-        return item.dateAdded;
+        }));
       }
-      return 0;
-    };
-    const sorted = sortItems(data, sort, {
-      addedAt: { value: sortTime, always: true },
-      alphabetical: { value: (item) => item.name, always: true },
-    });
-    // Pin Favorites + the "all albums/artists/tracks" browse entries at the top of the
-    // unfiltered library so the sort never scatters them into the list. Offline
-    // they stay pinned as long as downloads can back the browse screens
-    // (extended offline mode caches the whole library) — downloaded tracks
-    // count too, since they back All tracks even with no saved collection.
-    const hasOfflineCollections =
-      !isOnline && (downloadedCollections.length > 0 || hasDownloadedTracks);
-    if (
-      noBucketFilter &&
-      !downloadedFilter &&
-      (hasServerData || hasOfflineCollections)
-    ) {
-      return [
-        favoritesItem,
-        allArtistsItem,
-        allAlbumsItem,
-        allTracksItem,
-        ...sorted,
-      ];
+      default:
+        return [];
     }
-    return sorted;
   }, [
-    starredData,
+    activeCategory,
     playlistsData,
-    filter,
-    sort,
-    showPodcasts,
+    albumListData,
+    offlineAlbums,
+    artistsList,
     favoritePodcasts,
-    favoriteRadioStations,
-    musicFoldersData,
     isOnline,
-    downloadedCollections,
-    hasDownloadedTracks,
-    queryClient,
+    mergeOffline,
   ]);
 
-  const isLoading = isLoadingPlaylists || isLoadingStarred;
-  // A connectivity-class failure (server unreachable / gateway 5xx) is not a
-  // fatal error here: fall through to the list so the offline-merged content
-  // (downloaded collections, local favorites) — or the empty state — shows
-  // instead of a raw error screen. Genuine errors still surface ErrorDisplay.
-  // Classify each query's error independently: a network-noise failure on one
-  // query must not mask a genuine error on the other (which `a || b` would, by
-  // collapsing both into a single value before classification).
-  const error = [playlistsError, starredError].find(
-    (e) => e && !isNetworkNoise(e),
-  );
+  const isLoading =
+    (activeCategory === "playlists" && isLoadingPlaylists) ||
+    (activeCategory === "albums" && isLoadingAlbums) ||
+    (activeCategory === "artists" && isLoadingArtists);
 
-  const titleHeight = useSharedValue(0);
-  // Direction-aware collapse: track how far the title is collapsed (0..max) by
-  // accumulating scroll deltas, so scrolling up anywhere reveals it again
-  // instead of only when the list returns to the top.
-  const collapsed = useSharedValue(0);
-  const lastOffset = useSharedValue(0);
-  const scrollHandler = useAnimatedScrollHandler((event) => {
-    const y = event.contentOffset.y;
-    const max = Math.max(titleHeight.value - PINNED_TOP_GAP, 0);
-    const diff = y - lastOffset.value;
-    lastOffset.value = y;
-    collapsed.value = Math.min(Math.max(collapsed.value + diff, 0), max);
-  });
-  const headerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -collapsed.value }],
-  }));
-  // Fade the avatar/title out as it collapses so it doesn't stay visible behind
-  // the status bar in the edge-to-edge layout.
-  const titleStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      collapsed.value,
-      [0, Math.max(titleHeight.value - PINNED_TOP_GAP, 1)],
-      [1, 0],
-      Extrapolation.CLAMP,
-    ),
-  }));
-  const [headerHeight, setHeaderHeight] = useState(0);
-  const handleHeaderLayout = (event: LayoutChangeEvent) => {
-    setHeaderHeight(event.nativeEvent.layout.height);
-  };
-  const handleTitleLayout = (event: LayoutChangeEvent) => {
-    titleHeight.value = event.nativeEvent.layout.height;
+  const handleTabPress = (catId: LibraryCategory) => {
+    if (activeCategory === catId) {
+      switch (catId) {
+        case "playlists":
+          router.navigate("/playlists/new");
+          break;
+        case "albums":
+          router.navigate("/(app)/(tabs)/(library)/albums");
+          break;
+        case "artists":
+          router.navigate("/(app)/(tabs)/(library)/artists");
+          break;
+        case "podcasts":
+          if (showPodcasts) {
+            router.navigate("/(app)/(tabs)/(home)/favorite-podcasts");
+          }
+          break;
+      }
+      return;
+    }
+    setActiveCategory(catId);
   };
 
-  // Changing the sort or filter swaps the list contents; without this the
-  // list keeps its old offset and can land mid-list or at the bottom. Reset
-  // to the top so the new ordering / filtered set starts in view. Toggling the
-  // layout remounts the list instead (its `key` changes) and it comes back at
-  // offset 0 without emitting a scroll event, so the header has to be brought
-  // back by hand in both cases or it stays collapsed over content at the top.
-  useEffect(() => {
-    listRef.current?.scrollToOffset({ offset: 0, animated: false });
-    collapsed.value = 0;
-    lastOffset.value = 0;
-  }, [sort, filter, layout, gridColumns, collapsed, lastOffset]);
+  // Header Component containing "Your Library" and the 6 cards
+  const renderHeader = () => (
+    <VStack className="pt-2">
+      <Text className="text-white font-bold text-xl px-6 mb-3.5">
+        Your Library
+      </Text>
 
-  const [fadeTint, fadeTintTransparent] = tabHeaderTintAt(
-    FILTER_ROW_DEPTH,
-    insets.top,
+      {/* 1. All albums */}
+      <FadeOutScaleDown
+        onPress={() => router.navigate("/(app)/(tabs)/(library)/albums")}
+        className="bg-[#13111C] border border-white/[0.06] rounded-2xl p-3.5 flex-row items-center justify-between mx-6 mb-3 active:bg-[#1A1724]"
+      >
+        <HStack className="items-center flex-1 mr-3">
+          <Box className="w-14 h-14 rounded-2xl bg-[#201D2A] items-center justify-center mr-3.5">
+            <LibraryBig size={26} color="white" />
+          </Box>
+          <VStack className="flex-1">
+            <Text className="text-white font-semibold text-base leading-tight">
+              All albums
+            </Text>
+            <Text className="text-zinc-400 text-xs mt-1 leading-tight">
+              {totalAlbums > 0
+                ? `${totalAlbums.toLocaleString()} albums`
+                : "0 albums"}
+            </Text>
+          </VStack>
+        </HStack>
+        <ChevronRight size={20} color="#71717A" />
+      </FadeOutScaleDown>
+
+      {/* 2. All artists */}
+      <FadeOutScaleDown
+        onPress={() => router.navigate("/(app)/(tabs)/(library)/artists")}
+        className="bg-[#13111C] border border-white/[0.06] rounded-2xl p-3.5 flex-row items-center justify-between mx-6 mb-3 active:bg-[#1A1724]"
+      >
+        <HStack className="items-center flex-1 mr-3">
+          <Box className="w-14 h-14 rounded-2xl bg-[#201D2A] items-center justify-center mr-3.5">
+            <Users size={26} color="white" />
+          </Box>
+          <VStack className="flex-1">
+            <Text className="text-white font-semibold text-base leading-tight">
+              All artists
+            </Text>
+            <Text className="text-zinc-400 text-xs mt-1 leading-tight">
+              {totalArtists > 0
+                ? `${totalArtists.toLocaleString()} artists`
+                : "0 artists"}
+            </Text>
+          </VStack>
+        </HStack>
+        <ChevronRight size={20} color="#71717A" />
+      </FadeOutScaleDown>
+
+      {/* 3. Favorites */}
+      <FadeOutScaleDown
+        onPress={() => router.navigate("/(app)/(tabs)/(library)/favorites")}
+        className="bg-[#13111C] border border-white/[0.06] rounded-2xl p-3.5 flex-row items-center justify-between mx-6 mb-3 active:bg-[#1A1724]"
+      >
+        <HStack className="items-center flex-1 mr-3">
+          <Box className="w-14 h-14 rounded-2xl overflow-hidden mr-3.5 items-center justify-center">
+            <LinearGradient
+              colors={["#3B82F6", "#8B5CF6"]}
+              style={{
+                width: "100%",
+                height: "100%",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Heart size={26} color="white" fill="white" />
+            </LinearGradient>
+          </Box>
+          <VStack className="flex-1">
+            <Text className="text-white font-semibold text-base leading-tight">
+              Favorites
+            </Text>
+            <Text className="text-zinc-400 text-xs mt-1 leading-tight">
+              {favoriteCount} {favoriteCount === 1 ? "song" : "songs"}
+            </Text>
+          </VStack>
+        </HStack>
+        <ChevronRight size={20} color="#71717A" />
+      </FadeOutScaleDown>
+
+      {/* 4. Downloads */}
+      <FadeOutScaleDown
+        onPress={() =>
+          router.navigate("/(app)/(tabs)/(library)/offline-downloads")
+        }
+        className="bg-[#13111C] border border-white/[0.06] rounded-2xl p-3.5 flex-row items-center justify-between mx-6 mb-3 active:bg-[#1E1733] active:border-[#8B5CF6]/40"
+      >
+        <HStack className="items-center flex-1 mr-3">
+          <Box className="w-14 h-14 rounded-2xl overflow-hidden mr-3.5 items-center justify-center">
+            <LinearGradient
+              colors={["#8B5CF6", "#7C3AED"]}
+              style={{
+                width: "100%",
+                height: "100%",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ArrowDown size={26} color="white" />
+            </LinearGradient>
+          </Box>
+          <VStack className="flex-1">
+            <Text className="text-white font-semibold text-base leading-tight">
+              Downloads
+            </Text>
+            <Text className="text-zinc-400 text-xs mt-1 leading-tight">
+              {downloadedCount} {downloadedCount === 1 ? "song" : "songs"} •{" "}
+              {niceBytes(totalDownloadSize)}
+            </Text>
+          </VStack>
+        </HStack>
+        <HStack className="items-center gap-x-2">
+          {downloadedCount > 0 && (
+            <Box className="w-5 h-5 rounded-full bg-[#22C55E] items-center justify-center">
+              <Check size={12} color="#000000" strokeWidth={3} />
+            </Box>
+          )}
+          <ChevronRight size={20} color="#71717A" />
+        </HStack>
+      </FadeOutScaleDown>
+
+      {/* 5. All tracks */}
+      <FadeOutScaleDown
+        onPress={() => router.navigate("/(app)/(tabs)/(library)/tracks")}
+        className="bg-[#13111C] border border-white/[0.06] rounded-2xl p-3.5 flex-row items-center justify-between mx-6 mb-3 active:bg-[#1A1724]"
+      >
+        <HStack className="items-center flex-1 mr-3">
+          <Box className="w-14 h-14 rounded-2xl bg-[#201D2A] items-center justify-center mr-3.5">
+            <AudioLines size={26} color="white" />
+          </Box>
+          <VStack className="flex-1">
+            <Text className="text-white font-semibold text-base leading-tight">
+              All tracks
+            </Text>
+            <Text className="text-zinc-400 text-xs mt-1 leading-tight">
+              {totalSongs > 0
+                ? `${totalSongs.toLocaleString()} songs`
+                : "0 songs"}
+            </Text>
+          </VStack>
+        </HStack>
+        <ChevronRight size={20} color="#71717A" />
+      </FadeOutScaleDown>
+
+      {/* 6. Music Library */}
+      <FadeOutScaleDown
+        onPress={() => router.navigate("/(app)/(tabs)/(library)/libraries")}
+        className="bg-[#13111C] border border-white/[0.06] rounded-2xl p-3.5 flex-row items-center justify-between mx-6 mb-3 active:bg-[#1A1724]"
+      >
+        <HStack className="items-center flex-1 mr-3">
+          <Box className="w-14 h-14 rounded-2xl bg-[#201D2A] items-center justify-center mr-3.5">
+            <Folder size={26} color="white" />
+          </Box>
+          <VStack className="flex-1">
+            <Text className="text-white font-semibold text-base leading-tight">
+              Music Library
+            </Text>
+            <Text className="text-zinc-400 text-xs mt-1 leading-tight">
+              {folderCount} {folderCount === 1 ? "folder" : "folders"}
+            </Text>
+          </VStack>
+        </HStack>
+        <ChevronRight size={20} color="#71717A" />
+      </FadeOutScaleDown>
+
+      {/* Category Section Header with See All Navigation */}
+      <HStack className="items-center justify-between px-6 mt-5 mb-2.5">
+        <Text className="text-white font-bold text-xl capitalize">
+          {activeCategory}
+        </Text>
+        {(activeCategory === "albums" ||
+          activeCategory === "artists" ||
+          activeCategory === "playlists") && (
+          <FadeOutScaleDown
+            onPress={() => {
+              if (activeCategory === "albums") {
+                router.navigate("/(app)/(tabs)/(library)/albums");
+              } else if (activeCategory === "artists") {
+                router.navigate("/(app)/(tabs)/(library)/artists");
+              } else if (activeCategory === "playlists") {
+                router.navigate("/(app)/(tabs)/(home)/playlists");
+              }
+            }}
+          >
+            <HStack className="items-center gap-x-1">
+              <Text className="text-[#8B5CF6] font-semibold text-sm">
+                See all
+              </Text>
+              <ChevronRight size={14} color="#8B5CF6" />
+            </HStack>
+          </FadeOutScaleDown>
+        )}
+      </HStack>
+
+      {dynamicItems.length === 0 && !isLoading && (
+        <Box className="px-6 py-6 items-center justify-center">
+          <Text className="text-zinc-400 text-sm text-center">
+            {activeCategory === "playlists"
+              ? "No playlists found. Tap + to create one."
+              : activeCategory === "albums"
+                ? "No albums found in your library."
+                : activeCategory === "artists"
+                  ? "No artists found in your library."
+                  : "No favorite podcasts yet."}
+          </Text>
+        </Box>
+      )}
+    </VStack>
   );
-
-  // Toggling a filter reorders the badges, so a row the user had scrolled to
-  // the end no longer holds what they were looking at — bring it back to the
-  // start, where the badge they just toggled now sits.
-  useEffect(() => {
-    filterScrollRef.current?.scrollTo({ x: 0, animated: true });
-  }, [filter]);
 
   return (
-    <Box className="h-full">
-      <TabHeaderGradient />
-      <>
-        <AnimatedBox
-          onLayout={handleHeaderLayout}
-          className="absolute top-0 left-0 right-0 z-10"
-          style={[{ paddingTop: insets.top }, headerStyle]}
-        >
-          <TabHeaderGradientBackdrop offsetY={collapsed} />
-          {/* Vertical spacing lives on this wrapper as padding (not margin) so
-              its onLayout height is the exact distance the header collapses,
-              letting the filter row pin at the top. The title fades as it
-              collapses; the filters and the sort/layout row stay put. */}
-          <AnimatedBox
-            onLayout={handleTitleLayout}
-            style={titleStyle}
-            className={cn("px-6 pb-6", { "pt-6": !isWideLayout })}
-          >
-            <HStack className="items-center justify-between">
-              <HStack className="items-center gap-x-4">
-                <FadeOutScaleDown
-                  testID="open-drawer-button"
-                  onPress={() => setShowDrawer(true)}
-                >
-                  <Avatar className="border-emerald-500 border-2 w-10 h-10">
-                    <AvatarFallbackText className="font-body ">
-                      {username}
-                    </AvatarFallbackText>
-                  </Avatar>
-                </FadeOutScaleDown>
-                <Heading className="text-white" size="2xl">
-                  {t("app.library.title")}
-                </Heading>
-              </HStack>
-              <HStack className="items-center gap-x-4">
-                <FadeOutScaleDown
-                  testID="library-search-button"
-                  onPress={handleSearchPress}
-                >
-                  <Search color={white} />
-                </FadeOutScaleDown>
-                <FadeOutScaleDown
-                  testID="library-create-button"
-                  onPress={handlePresentModalPress}
-                >
-                  <Plus color={white} />
-                </FadeOutScaleDown>
-              </HStack>
-            </HStack>
-          </AnimatedBox>
-          <Box className="relative mb-6">
-            <ScrollView
-              ref={filterScrollRef}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              className="gap-x-4"
-              contentContainerStyle={{ paddingHorizontal: 24 }}
-            >
-              {orderedFilters.map((option, index) => (
-                <FadeOutScaleDown
-                  key={option}
-                  onPress={() => handleFilterPress(option)}
-                >
-                  <Badge
-                    className={cn("rounded-full bg-primary-500 px-4 py-1", {
-                      "bg-emerald-500 text-primary-800":
-                        filter.includes(option),
-                      "mr-2": index < orderedFilters.length - 1,
-                    })}
-                  >
-                    <BadgeText className="normal-case text-md text-white">
-                      {t(`app.shared.filters.${option}`)}
-                    </BadgeText>
-                  </Badge>
-                </FadeOutScaleDown>
-              ))}
-            </ScrollView>
-            <LinearGradient
-              colors={[fadeTint, fadeTintTransparent]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 24,
-              }}
-            />
-            <LinearGradient
-              colors={[fadeTintTransparent, fadeTint]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                right: 0,
-                top: 0,
-                bottom: 0,
-                width: 24,
-              }}
-            />
-          </Box>
-          <HStack className="px-6 pb-4 items-center justify-between">
-            <FadeOutScaleDown onPress={handlePresentSortModalPress}>
-              <HStack className="items-center gap-x-2">
-                {sort.endsWith("Desc") ? (
-                  <ArrowDown size={16} color={white} />
-                ) : (
-                  <ArrowUp size={16} color={white} />
-                )}
-                <Text className="text-white font-bold">
-                  {sortFieldLabel(parseSortType(sort).field)}
-                </Text>
-              </HStack>
-            </FadeOutScaleDown>
-            <FadeOutScaleDown onPress={handleLayoutPress}>
-              {layout === "list" ? (
-                <LayoutGrid size={16} color={white} />
-              ) : (
-                <List size={16} color={white} />
-              )}
-            </FadeOutScaleDown>
-          </HStack>
-        </AnimatedBox>
-        {/* {(isLoadingPlaylists || isLoadingStarred) && <Spinner size="large" />} */}
-        {error && (
-          <Box style={{ paddingTop: headerHeight }}>
-            <ErrorDisplay error={error} />
-          </Box>
-        )}
-      </>
-      {!error && (
-        <AnimatedLegendList
-          recycleItems
-          ref={listRef}
-          onScroll={scrollHandler}
-          key={`library-${layout}-${gridColumns}`}
-          data={
-            (isLoading ? loadingData(16) : (data ?? [])) as Array<
-              Playlist &
-                AlbumID3 &
-                ArtistID3 &
-                Favorites &
-                LibraryPodcast &
-                LibraryFolder &
-                LibraryRadioStation &
-                LibraryAllAlbums &
-                LibraryAllArtists &
-                LibraryAllTracks
-            >
-          }
-          keyExtractor={(item) => item.id}
-          numColumns={gridColumns}
-          onRefresh={() => {
-            refetchPlaylists();
-            refetchStarred();
-            refetchMusicFolders();
-          }}
-          // The header overlays the list, so drop the spinner below it rather
-          // than behind it.
-          progressViewOffset={headerHeight}
-          renderItem={({ item, extraData }) => {
-            const { layout: itemLayout } = extraData as {
-              layout: LibraryLayout;
-            };
-            return isLoading ? (
-              <LibraryListItemSkeleton layout={itemLayout} />
-            ) : (
-              <LibraryListItem item={item} layout={itemLayout} key={item.id} />
-            );
-          }}
-          extraData={{ layout, gridColumns }}
-          ListEmptyComponent={() =>
-            isLoading ? null : (
-              <EmptyDisplay
-                offline={!isOnline}
-                hint={isOnline ? t("app.library.emptyHint") : undefined}
-              />
-            )
-          }
-          contentContainerStyle={{
-            // Grid cells add their own 8px (px-2) each side; drop the container
-            // padding to 16 so the outer edge stays at 24 and every column has
-            // equal width. List rows keep the full 24.
-            paddingHorizontal: layout === "grid" ? 16 : 24,
-            paddingTop: headerHeight,
-            paddingBottom: screenBottomPadding,
-          }}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
-      <AddBottomSheet ref={bottomSheetModalRef} />
-      <SortOptionsSheet
-        ref={bottomSheetModalSortRef}
-        fields={LIBRARY_SORT_FIELDS}
-        sort={sort}
-        onSelect={setSort}
+    <Box className="h-full bg-[#08070B]">
+      {/* Top Ambient Purple Gradient */}
+      <LinearGradient
+        colors={["rgba(139,92,246,0.22)", "rgba(8,7,11,0.85)", "#08070B"]}
+        locations={[0, 0.45, 1]}
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 280,
+        }}
+        pointerEvents="none"
       />
+
+      {/* Sticky Header with Avatar, Title, Search and Plus */}
+      <VStack
+        style={{
+          paddingTop: Math.max(insets.top, 12) + 4,
+          paddingHorizontal: 16,
+          paddingBottom: 8,
+        }}
+      >
+        <Box
+          style={{
+            backgroundColor: "rgba(18, 14, 28, 0.58)",
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: "rgba(255, 255, 255, 0.08)",
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            elevation: 4,
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.25,
+            shadowRadius: 10,
+            marginBottom: 10,
+          }}
+        >
+          <HStack className="items-center justify-between">
+            <HStack className="items-center flex-1 mr-4">
+              {/* User Avatar with Electric Purple Border */}
+              <Pressable
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="User profile"
+                onPress={handleProfilePress}
+                className="active:opacity-75"
+              >
+                <Box className="w-8 h-8 rounded-full border-2 border-[#8B5CF6] items-center justify-center bg-[#1E1B2E]">
+                  <Text className="text-white font-bold text-sm">
+                    {username?.[0]?.toUpperCase() || "T"}
+                  </Text>
+                </Box>
+              </Pressable>
+              <Text className="text-white text-xl font-bold ml-2.5">
+                Library
+              </Text>
+            </HStack>
+
+            {/* Action Icons */}
+            <HStack className="items-center gap-x-2">
+              <Pressable
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="Search music"
+                onPress={handleSearchPress}
+                className="p-1 rounded-full items-center justify-center active:bg-white/[0.08]"
+              >
+                <Search size={20} color="white" />
+              </Pressable>
+              <Pressable
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="Add to library"
+                onPress={handlePresentModalPress}
+                className="p-1 rounded-full items-center justify-center active:bg-white/[0.08]"
+              >
+                <Plus size={22} color="white" />
+              </Pressable>
+            </HStack>
+          </HStack>
+        </Box>
+
+        {/* Horizontally Scrollable Category Filter Pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 24, gap: 10 }}
+        >
+          {categoryFilters.map((cat) => {
+            const isActive = activeCategory === cat.id;
+            return (
+              <Pressable
+                key={cat.id}
+                onPress={() => handleTabPress(cat.id)}
+                className={cn(
+                  "rounded-full px-5 py-2",
+                  isActive
+                    ? "bg-[#8B5CF6]"
+                    : "bg-[#181524] border border-white/[0.08] active:bg-[#252038]",
+                )}
+              >
+                <Text
+                  className={cn(
+                    "text-sm font-semibold",
+                    isActive ? "text-white" : "text-zinc-300",
+                  )}
+                >
+                  {cat.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </VStack>
+
+      {/* Main Content with "Your Library" and dynamic items */}
+      <LegendList
+        recycleItems
+        data={
+          (isLoading ? loadingData(6) : dynamicItems) as Array<
+            Playlist &
+              AlbumID3 &
+              ArtistID3 &
+              Favorites &
+              LibraryPodcast &
+              LibraryFolder &
+              LibraryRadioStation &
+              LibraryAllAlbums &
+              LibraryAllArtists &
+              LibraryAllTracks &
+              LibraryDownloaded
+          >
+        }
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={renderHeader}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor="#8B5CF6"
+            colors={["#8B5CF6"]}
+          />
+        }
+        contentContainerStyle={{
+          paddingBottom: screenBottomPadding + 28,
+        }}
+        renderItem={({ item }) =>
+          isLoading ? (
+            <Box className="px-6">
+              <LibraryListItemSkeleton layout="list" />
+            </Box>
+          ) : (
+            <Box className="px-6">
+              <LibraryListItem item={item} layout="list" key={item.id} />
+            </Box>
+          )
+        }
+        showsVerticalScrollIndicator={false}
+      />
+
+      {/* Add Bottom Sheet */}
+      <AddBottomSheet ref={bottomSheetModalRef} />
     </Box>
   );
 }

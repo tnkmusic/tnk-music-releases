@@ -26,9 +26,9 @@ export default function LocalPathsField({
   onChange,
 }: LocalPathsFieldProps) {
   const { t } = useTranslation();
-  const [white, emerald] = Uniwind.getCSSVariable([
+  const [white, purple500] = Uniwind.getCSSVariable([
     "--color-white",
-    "--color-emerald-500",
+    "--color-purple-500",
   ]) as string[];
 
   const pickFolder = async () => {
@@ -50,10 +50,10 @@ export default function LocalPathsField({
       </Text>
       <FadeOutScaleDown
         onPress={pickFolder}
-        className="flex-row items-center gap-2 border border-dashed border-emerald-500 bg-primary-600 rounded-md px-4 py-3"
+        className="flex-row items-center gap-2 border border-dashed border-purple-500 bg-primary-600 rounded-md px-4 py-3"
       >
-        <FolderPlusIcon size={18} color={emerald} />
-        <Text className="text-emerald-500 font-bold">
+        <FolderPlusIcon size={18} color={purple500 ?? "#8B5CF6"} />
+        <Text className="text-purple-500 font-bold">
           {t("auth.login.localPickFolder")}
         </Text>
       </FadeOutScaleDown>

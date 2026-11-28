@@ -87,7 +87,7 @@ export default function RecentSearchListItem({
           ) : (
             <Box
               className={cn(
-                "w-16 h-16 aspect-square rounded-md bg-primary-600 items-center justify-center",
+                "w-16 h-16 aspect-square rounded-md bg-purple-950/60 border border-purple-500/20 items-center justify-center",
                 {
                   "rounded-full":
                     recentSearch.type === "query" ||
@@ -101,7 +101,7 @@ export default function RecentSearchListItem({
           <VStack className="mx-4 flex-1">
             <Heading
               className={cn("text-white font-normal", {
-                "text-emerald-500":
+                "text-purple-500":
                   recentSearch.type === "song" && isCurrentTrack,
               })}
               numberOfLines={1}

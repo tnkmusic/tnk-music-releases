@@ -6,7 +6,6 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Drawer } from "react-native-drawer-layout";
-import { useCSSVariable } from "uniwind";
 import AppErrorBoundary from "@/components/AppErrorBoundary";
 import DrawerMenu from "@/components/DrawerMenu";
 import DownloaderPickerSheet from "@/components/downloaders/DownloaderPickerSheet";
@@ -23,6 +22,7 @@ import CastController from "@/components/player/CastController";
 import OutputSheet from "@/components/player/OutputSheet";
 import PlaybackNoticeToast from "@/components/player/PlaybackNoticeToast";
 import ResumeDialogs from "@/components/player/ResumeDialogs";
+import ServerConnectionDetailsSheet from "@/components/player/ServerConnectionDetailsSheet";
 import ServerExtensionsSync from "@/components/ServerExtensionsSync";
 import TrackSelectionBar from "@/components/tracks/TrackSelectionBar";
 import UpdateGate from "@/components/update/UpdateGate";
@@ -116,9 +116,6 @@ function AppDrawer({ children }: { children: ReactNode }) {
   const setShowDrawer = useApp((s) => s.setShowDrawer);
   const isWideLayout = useApp((s) => s.isWideLayout);
   const { width } = useWindowDimensions();
-  const primary600 = useCSSVariable("--color-primary-600") as
-    | string
-    | undefined;
   const openDrawer = useCallback(() => setShowDrawer(true), [setShowDrawer]);
   const closeDrawer = useCallback(() => setShowDrawer(false), [setShowDrawer]);
   const renderDrawerContent = useCallback(
@@ -133,7 +130,7 @@ function AppDrawer({ children }: { children: ReactNode }) {
       drawerPosition="left"
       drawerType="front"
       drawerStyle={{
-        backgroundColor: primary600,
+        backgroundColor: "#0A0A0C",
         // The lg drawer was 3/4 of the screen — far too wide in landscape;
         // roughly halve it there.
         width: isWideLayout ? width * 0.4 : "75%",
@@ -416,7 +413,7 @@ export default function AppLayout() {
                 fullScreenGestureEnabled: true,
                 gestureDirection: "vertical",
                 animationDuration: 300,
-                animation: "fade_from_bottom",
+                animation: "slide_from_bottom",
                 presentation: "formSheet",
                 sheetAllowedDetents: [1.0],
                 sheetShouldOverflowTopInset: true,
@@ -439,6 +436,7 @@ export default function AppLayout() {
       <ServerExtensionsSync />
       <ResumeDialogs />
       <OutputSheet />
+      <ServerConnectionDetailsSheet />
       <CastController />
       <UpdateGate />
     </>

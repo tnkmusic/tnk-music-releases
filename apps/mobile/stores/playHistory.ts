@@ -17,6 +17,19 @@ export type PlayHistoryEntry = {
   coverArt?: string;
   duration?: number;
   contentType?: string;
+  suffix?: string;
+  path?: string;
+  bitDepth?: number;
+  samplingRate?: number;
+  bitRate?: number;
+  size?: number;
+  channelCount?: number;
+  codec?: string;
+  audioCodec?: string;
+  isAtmos?: boolean;
+  is360RA?: boolean;
+  isMpegh?: boolean;
+  isDTSX?: boolean;
   playedAt: number;
   // Last time the server confirmed this id still exists. Absent until the first
   // reconcile pass reaches it. See services/playHistory/reconcile.ts.
@@ -55,6 +68,20 @@ const usePlayHistoryBase = create<PlayHistoryStore>()(
               coverArt: track.coverArt,
               duration: track.duration,
               contentType: track.contentType,
+              suffix: track.suffix,
+              path: track.path,
+              bitDepth:
+                track.bitDepth ?? track.bitsPerSample ?? track.bits_per_sample,
+              samplingRate: track.samplingRate ?? track.sampleRate,
+              bitRate: track.bitRate ?? track.bitrate,
+              size: track.size,
+              channelCount: track.channelCount ?? track.channels,
+              codec: track.codec,
+              audioCodec: track.audioCodec,
+              isAtmos: track.isAtmos,
+              is360RA: track.is360RA,
+              isMpegh: track.isMpegh,
+              isDTSX: track.isDTSX,
               playedAt: Date.now(),
               // A replay is proof the id still resolves, but the stream may have
               // come from disk while offline — so carry the old value rather

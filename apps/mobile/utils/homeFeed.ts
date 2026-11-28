@@ -1,50 +1,10 @@
-import type { Href } from "expo-router";
 import type { BackendCapabilities } from "@/services/backend/capabilities";
-import type { AlbumListType } from "@/services/backend/lists";
 import type { AlbumID3, Genre } from "@/services/openSubsonic/types";
-import { mulberry32, shuffle } from "@/utils/shuffle";
 
 export type HomeSectionDescriptor =
   | { id: string; kind: "recentPlays" }
-  | { id: string; kind: "nowPlaying" }
-  | {
-      id: string;
-      kind: "albumList";
-      albumType: AlbumListType;
-      titleKey: string;
-      seeAllHref: Href;
-    }
-  | {
-      id: string;
-      kind: "albumsByGenre";
-      genre: string;
-    }
-  | {
-      id: string;
-      kind: "albumsByDecade";
-      decade: number;
-      fromYear: number;
-      toYear: number;
-    }
-  | {
-      id: string;
-      kind: "moreFromArtist";
-      artistId: string;
-    }
-  | {
-      id: string;
-      kind: "songsByGenre";
-      genre: string;
-    }
-  | { id: string; kind: "randomSongs" }
-  | { id: string; kind: "mostPlayedTracks" }
-  | { id: string; kind: "randomArtists" }
-  | { id: string; kind: "playlists" }
-  | { id: string; kind: "starred" }
-  | { id: string; kind: "podcasts" }
-  | { id: string; kind: "internetRadio" }
-  | { id: string; kind: "listenBrainzCreatedForYou" }
-  | { id: string; kind: "lastFmBecauseYouListened" };
+  | { id: string; kind: "recentlyPlayedTracks" }
+  | { id: string; kind: "tracks" };
 
 /**
  * A third-party account, rather than a server feature, that a section needs.
@@ -56,74 +16,14 @@ export type HomeSectionDescriptor =
 export type HomeSectionIntegration = "listenBrainz" | "lastFm";
 
 // One entry per user-toggleable section, in feed order. `key` is the stable
-// value persisted in stores/app.ts hiddenHomeSections; dynamic kinds
-// (moreFromArtist, songsByGenre, albumsByGenre, albumsByDecade) share one key
-// across their instances.
+// value persisted in stores/app.ts hiddenHomeSections.
 const HOME_SECTION_CATALOG_ENTRIES = [
   {
     key: "recentPlays",
     labelKey: "app.settings.displaySettings.homeSections.recentPlays",
   },
-  { key: "albumList:recent", labelKey: "app.home.recentlyPlayed" },
-  { key: "albumList:newest", labelKey: "app.home.recentlyAdded" },
-  { key: "albumList:frequent", labelKey: "app.home.mostPlayed" },
-  {
-    key: "moreFromArtist",
-    labelKey: "app.settings.displaySettings.homeSections.moreFromArtist",
-  },
-  { key: "randomArtists", labelKey: "app.home.artists" },
-  {
-    key: "listenBrainzCreatedForYou",
-    labelKey: "app.home.createdForYou",
-    integration: "listenBrainz",
-  },
-  {
-    key: "lastFmBecauseYouListened",
-    labelKey: "app.settings.displaySettings.homeSections.becauseYouListened",
-    integration: "lastFm",
-  },
-  {
-    key: "songsByGenre",
-    labelKey: "app.settings.displaySettings.homeSections.songsByGenre",
-    capability: "songLists",
-  },
-  {
-    key: "albumsByDecade",
-    labelKey: "app.settings.displaySettings.homeSections.albumsByDecade",
-  },
-  {
-    key: "albumsByGenre",
-    labelKey: "app.settings.displaySettings.homeSections.albumsByGenre",
-  },
-  {
-    key: "mostPlayedTracks",
-    labelKey: "app.home.mostPlayedTracks",
-    capability: "mostPlayedTracks",
-  },
-  {
-    key: "randomSongs",
-    labelKey: "app.home.randomSongs",
-    capability: "songLists",
-  },
-  { key: "playlists", labelKey: "app.home.yourPlaylists" },
-  { key: "starred", labelKey: "app.home.starred" },
-  {
-    key: "nowPlaying",
-    labelKey: "app.home.sections.nowPlaying",
-    capability: "nowPlaying",
-  },
-  {
-    key: "albumList:highest",
-    labelKey: "app.home.topRated",
-    capability: "setRating",
-  },
-  { key: "albumList:random", labelKey: "app.home.random" },
-  { key: "podcasts", labelKey: "app.home.podcasts", capability: "podcasts" },
-  {
-    key: "internetRadio",
-    labelKey: "app.home.internetRadioStations",
-    capability: "internetRadio",
-  },
+  { key: "recentlyPlayedTracks", labelKey: "app.home.recentlyPlayed" },
+  { key: "tracks", labelKey: "app.home.tracks" },
 ] as const satisfies readonly {
   key: string;
   labelKey: string;
@@ -228,7 +128,8 @@ export function orderHomeSections(
 
   const ordered: HomeSectionDescriptor[] = [];
   const placed = new Set<string>();
-  for (const key of order) {
+  for (const rawKey of order) {
+    const key = rawKey === "albumList:recent" ? "recentlyPlayedTracks" : rawKey;
     if (placed.has(key)) continue;
     const bucket = buckets.get(key);
     if (!bucket) continue;
@@ -282,21 +183,19 @@ export function reorderHomeSectionKeys(
 export function homeSectionSettingKey(
   descriptor: HomeSectionDescriptor,
 ): HomeSectionSettingKey {
-  return descriptor.kind === "albumList"
-    ? (`albumList:${descriptor.albumType}` as HomeSectionSettingKey)
-    : descriptor.kind;
+  return descriptor.kind;
 }
 
 export interface BuildHomeFeedInput {
-  seedAlbums: AlbumID3[];
-  genres: Genre[];
+  seedAlbums?: AlbumID3[];
+  genres?: Genre[];
   availability: HomeSectionAvailability;
-  sessionSeed: number;
-  hiddenSections: readonly string[];
-  order: readonly string[];
+  sessionSeed?: number;
+  hiddenSections?: readonly string[];
+  order?: readonly string[];
 }
 
-function pickDecade(
+export function pickDecade(
   seedAlbums: AlbumID3[],
   rand: () => number,
 ): { decade: number; fromYear: number; toYear: number } | null {
@@ -329,205 +228,19 @@ export function isCompilationArtist(album: AlbumID3): boolean {
 }
 
 export function buildHomeFeed({
-  seedAlbums,
-  genres,
   availability,
-  sessionSeed,
-  hiddenSections,
-  order,
+  hiddenSections = [],
+  order = [],
 }: BuildHomeFeedInput): HomeSectionDescriptor[] {
-  const { capabilities } = availability;
-  const rand = mulberry32(sessionSeed || 1);
-
   const sections: HomeSectionDescriptor[] = [];
 
   sections.push({ id: "recentPlays", kind: "recentPlays" });
   sections.push({
-    id: "albumList:recent",
-    kind: "albumList",
-    albumType: "recent",
-    titleKey: "app.home.recentlyPlayed",
-    seeAllHref: {
-      pathname: "/(app)/(tabs)/(home)/recently-played",
-      params: { type: "recent" },
-    },
+    id: "recentlyPlayedTracks",
+    kind: "recentlyPlayedTracks",
   });
-  sections.push({
-    id: "albumList:newest",
-    kind: "albumList",
-    albumType: "newest",
-    titleKey: "app.home.recentlyAdded",
-    seeAllHref: {
-      pathname: "/(app)/(tabs)/(home)/recently-added",
-      params: { type: "newest" },
-    },
-  });
-  sections.push({
-    id: "albumList:frequent",
-    kind: "albumList",
-    albumType: "frequent",
-    titleKey: "app.home.mostPlayed",
-    seeAllHref: {
-      pathname: "/(app)/(tabs)/(home)/most-played",
-      params: { type: "frequent" },
-    },
-  });
+  sections.push({ id: "tracks", kind: "tracks" });
 
-  // Dynamic interleaved picks.
-  const seenArtists = new Set<string>();
-  const featuredArtists: string[] = [];
-  for (const album of shuffle(seedAlbums, rand)) {
-    if (!album.artistId) continue;
-    if (isCompilationArtist(album)) continue;
-    if (seenArtists.has(album.artistId)) continue;
-    seenArtists.add(album.artistId);
-    featuredArtists.push(album.artistId);
-    if (featuredArtists.length >= 3) break;
-  }
-
-  if (featuredArtists[0]) {
-    sections.push({
-      id: `moreFromArtist:${featuredArtists[0]}`,
-      kind: "moreFromArtist",
-      artistId: featuredArtists[0],
-    });
-  }
-
-  sections.push({ id: "randomArtists", kind: "randomArtists" });
-
-  // Pushed unconditionally; the terminal filter drops it when ListenBrainz isn't
-  // connected. Gating the push instead would be equivalent today but is exactly
-  // the mistake the comment at the bottom of this function warns about.
-  sections.push({
-    id: "listenBrainzCreatedForYou",
-    kind: "listenBrainzCreatedForYou",
-  });
-  sections.push({
-    id: "lastFmBecauseYouListened",
-    kind: "lastFmBecauseYouListened",
-  });
-
-  // Genres from Navidrome's per-library endpoint carry no counts; treat them as
-  // eligible for both rows (an empty byGenre section hides itself anyway).
-  const songGenres = shuffle(
-    genres.filter((g) => (g.songCount ?? 1) > 0).slice(0, 12),
-    rand,
-  );
-  const albumGenres = shuffle(
-    genres.filter((g) => (g.albumCount ?? 1) > 0).slice(0, 12),
-    rand,
-  );
-
-  if (capabilities.songLists && songGenres[0]) {
-    sections.push({
-      id: `songsByGenre:${songGenres[0].value}`,
-      kind: "songsByGenre",
-      genre: songGenres[0].value,
-    });
-  }
-
-  if (featuredArtists[1]) {
-    sections.push({
-      id: `moreFromArtist:${featuredArtists[1]}`,
-      kind: "moreFromArtist",
-      artistId: featuredArtists[1],
-    });
-  }
-
-  const decade = pickDecade(seedAlbums, rand);
-  if (decade) {
-    sections.push({
-      id: `albumsByDecade:${decade.decade}`,
-      kind: "albumsByDecade",
-      decade: decade.decade,
-      fromYear: decade.fromYear,
-      toYear: decade.toYear,
-    });
-  }
-
-  // Use a different genre (not the same as the song one) for the albums row.
-  const albumGenrePick =
-    albumGenres.find((g) => g.value !== songGenres[0]?.value) ?? albumGenres[0];
-  if (albumGenrePick) {
-    sections.push({
-      id: `albumsByGenre:${albumGenrePick.value}`,
-      kind: "albumsByGenre",
-      genre: albumGenrePick.value,
-    });
-  }
-
-  if (capabilities.mostPlayedTracks) {
-    sections.push({ id: "mostPlayedTracks", kind: "mostPlayedTracks" });
-  }
-
-  if (capabilities.songLists) {
-    sections.push({ id: "randomSongs", kind: "randomSongs" });
-  }
-
-  if (featuredArtists[2]) {
-    sections.push({
-      id: `moreFromArtist:${featuredArtists[2]}`,
-      kind: "moreFromArtist",
-      artistId: featuredArtists[2],
-    });
-  }
-
-  if (
-    capabilities.songLists &&
-    songGenres[1] &&
-    songGenres[1].value !== songGenres[0]?.value
-  ) {
-    sections.push({
-      id: `songsByGenre:${songGenres[1].value}`,
-      kind: "songsByGenre",
-      genre: songGenres[1].value,
-    });
-  }
-
-  sections.push({ id: "playlists", kind: "playlists" });
-
-  sections.push({ id: "starred", kind: "starred" });
-
-  if (capabilities.nowPlaying) {
-    sections.push({ id: "nowPlaying", kind: "nowPlaying" });
-  }
-
-  if (capabilities.setRating) {
-    sections.push({
-      id: "albumList:highest",
-      kind: "albumList",
-      albumType: "highest",
-      titleKey: "app.home.topRated",
-      seeAllHref: {
-        pathname: "/(app)/(tabs)/(home)/highest-rated",
-        params: { type: "highest" },
-      },
-    });
-  }
-
-  sections.push({
-    id: "albumList:random",
-    kind: "albumList",
-    albumType: "random",
-    titleKey: "app.home.random",
-    seeAllHref: {
-      pathname: "/(app)/(tabs)/(home)/random",
-      params: { type: "random" },
-    },
-  });
-
-  if (capabilities.podcasts) {
-    sections.push({ id: "podcasts", kind: "podcasts" });
-  }
-
-  if (capabilities.internetRadio) {
-    sections.push({ id: "internetRadio", kind: "internetRadio" });
-  }
-
-  // Filter (and reorder) after building, not by skipping pushes, so the seeded
-  // RNG consumes the same sequence regardless of hidden or unavailable sections
-  // and of the user's order — toggling one section, connecting an integration or
-  // dragging a badge never reshuffles the other dynamic picks.
   const hidden = new Set(hiddenSections);
   const byKey = new Map(
     HOME_SECTION_CATALOG.map((entry) => [entry.key, entry]),
@@ -535,6 +248,9 @@ export function buildHomeFeed({
   const visible = sections.filter((section) => {
     const key = homeSectionSettingKey(section);
     if (hidden.has(key)) return false;
+    if (key === "recentlyPlayedTracks" && hidden.has("albumList:recent")) {
+      return false;
+    }
     const entry = byKey.get(key);
     return !entry || isHomeSectionAvailable(entry, availability);
   });

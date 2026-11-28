@@ -44,6 +44,7 @@ import { Uniwind } from "uniwind";
 import MusicBrainz from "@/assets/images/musicbrainz.svg";
 import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import DownloadToast from "@/components/offline/DownloadToast";
 import RatingModal from "@/components/RatingModal";
 import TrackInfoModal from "@/components/tracks/TrackInfoModal";
 import { Box } from "@/components/ui/box";
@@ -781,13 +782,12 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
       toast.show({
         placement: "top",
         duration: TOAST_DURATION.default,
-        render: () => (
-          <Toast action="success">
-            <ToastTitle>{t("app.shared.toastSuccessTitle")}</ToastTitle>
-            <ToastDescription>
-              {t("app.tracks.offlineDownloadSuccessMessage")}
-            </ToastDescription>
-          </Toast>
+        render: ({ id }) => (
+          <DownloadToast
+            type="downloading"
+            trackTitle={track.title}
+            onDismiss={() => toast.close(id)}
+          />
         ),
       });
     } catch (error) {
@@ -795,13 +795,16 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
       toast.show({
         placement: "top",
         duration: TOAST_DURATION.default,
-        render: () => (
-          <Toast action="error">
-            <ToastTitle>{t("app.shared.toastErrorTitle")}</ToastTitle>
-            <ToastDescription>
-              {t("app.tracks.offlineDownloadErrorMessage")}
-            </ToastDescription>
-          </Toast>
+        render: ({ id }) => (
+          <DownloadToast
+            type="failed"
+            trackTitle={track.title}
+            onRetry={() => {
+              toast.close(id);
+              void offlineDownloadService.downloadTrack(track);
+            }}
+            onDismiss={() => toast.close(id)}
+          />
         ),
       });
     }

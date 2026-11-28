@@ -1,7 +1,7 @@
 import Pause from "lucide-react-native/dist/esm/icons/pause.mjs";
 import Play from "lucide-react-native/dist/esm/icons/play.mjs";
 import { type ComponentProps, useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -22,6 +22,7 @@ type PlayPauseButtonProps = {
   iconSize?: number;
   color?: string;
   className?: string;
+  style?: StyleProp<ViewStyle>;
   hitSlop?: ComponentProps<typeof Pressable>["hitSlop"];
   disabled?: boolean;
   disabledOpacity?: number;
@@ -37,6 +38,7 @@ export default function PlayPauseButton({
   iconSize = 24,
   color: colorProp,
   className,
+  style,
   hitSlop,
   disabled = false,
   // Matches FadeOutScaleDown so a disabled play button reads the same as the
@@ -103,7 +105,7 @@ export default function PlayPauseButton({
     >
       <Box
         className={cn("rounded-full items-center justify-center", className)}
-        style={{ width: size, height: size }}
+        style={[{ width: size, height: size }, style]}
       >
         <Animated.View
           style={[styles.iconLayer, playStyle]}

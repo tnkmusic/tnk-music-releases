@@ -28,7 +28,9 @@ export default function BufferingSweep({
   borderRadius?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const [emerald] = Uniwind.getCSSVariable(["--color-emerald-500"]) as string[];
+  const [purple500] = Uniwind.getCSSVariable([
+    "--color-purple-500",
+  ]) as string[];
   const [width, setWidth] = useState(0);
   const translateX = useSharedValue(0);
   const bandWidth = Math.max(48, width * 0.6);
@@ -84,7 +86,7 @@ export default function BufferingSweep({
           ]}
         >
           <LinearGradient
-            colors={["transparent", emerald, "transparent"]}
+            colors={["transparent", purple500 ?? "#8B5CF6", "transparent"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={{ flex: 1 }}

@@ -1,5 +1,6 @@
 export { useIsBuffering } from "@/hooks/player/useIsBuffering";
 export { useIsCurrentTrack } from "@/hooks/player/useIsCurrentTrack";
+export { useIsMiniPlayerVisible } from "@/hooks/player/useIsMiniPlayerVisible";
 export { useIsPlaying } from "@/hooks/player/useIsPlaying";
 export { useIsTwoColumnPlayer } from "@/hooks/player/useIsTwoColumnPlayer";
 export {

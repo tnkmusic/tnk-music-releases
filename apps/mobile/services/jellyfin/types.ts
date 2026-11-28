@@ -69,7 +69,11 @@ export type BaseItemDto = {
       BitRate?: number;
       Channels?: number;
       SampleRate?: number;
+      BitDepth?: number;
       Codec?: string;
+      Profile?: string;
+      Title?: string;
+      DisplayTitle?: string;
     }[];
   }[];
 };

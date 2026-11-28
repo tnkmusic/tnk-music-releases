@@ -185,7 +185,7 @@ export default function ProfileScreen() {
                     </Box>
                   </FadeOutScaleDown>
                   <HStack className="mt-6 items-center gap-x-4">
-                    <Avatar className="bg-primary-400 w-24 h-24">
+                    <Avatar className="bg-primary-400 w-24 h-24 border-2 border-purple-500">
                       <AvatarFallbackText className="font-body text-3xl">
                         {displayName}
                       </AvatarFallbackText>

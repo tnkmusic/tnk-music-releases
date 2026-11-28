@@ -15,6 +15,7 @@ import {
   queryAlbumByKey,
   queryAlbums,
   queryArtistByKey,
+  queryRecentlyPlayedSongs,
   querySongs,
   queryTopSongs,
   queryTrackById,
@@ -190,6 +191,16 @@ export const getMostPlayedSongs = async (
   opts: { size?: number; offset?: number; musicFolderId?: string } = {},
 ) => {
   const rows = await queryTopSongs(opts.size ?? 10, opts.offset ?? 0);
+  return localEnvelope({ songs: { song: rows.map(mapRowToChild) } });
+};
+
+export const getRecentlyPlayedSongs = async (
+  opts: { size?: number; offset?: number; musicFolderId?: string } = {},
+) => {
+  const rows = await queryRecentlyPlayedSongs(
+    opts.size ?? 20,
+    opts.offset ?? 0,
+  );
   return localEnvelope({ songs: { song: rows.map(mapRowToChild) } });
 };
 

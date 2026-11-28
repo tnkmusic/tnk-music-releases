@@ -3,18 +3,19 @@ import {
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
+import ChevronRight from "lucide-react-native/dist/esm/icons/chevron-right.mjs";
 import CloudDownload from "lucide-react-native/dist/esm/icons/cloud-download.mjs";
 import Drama from "lucide-react-native/dist/esm/icons/drama.mjs";
 import Fingerprint from "lucide-react-native/dist/esm/icons/fingerprint-pattern.mjs";
 import ListMusic from "lucide-react-native/dist/esm/icons/list-music.mjs";
 import Podcast from "lucide-react-native/dist/esm/icons/mic-signal.mjs";
+import Plus from "lucide-react-native/dist/esm/icons/plus.mjs";
 import Radio from "lucide-react-native/dist/esm/icons/radio.mjs";
 import Sparkles from "lucide-react-native/dist/esm/icons/sparkles.mjs";
 import Wand2 from "lucide-react-native/dist/esm/icons/wand-sparkles.mjs";
 import Waypoints from "lucide-react-native/dist/esm/icons/waypoints.mjs";
-import { forwardRef } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Uniwind } from "uniwind";
 import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import { Box } from "@/components/ui/box";
@@ -36,35 +37,74 @@ import useSoulSync from "@/stores/soulsync";
 import useTidarr from "@/stores/tidarr";
 import { supportsSmartPlaylists } from "@/utils/navidromeVersion";
 
+interface AddOptionRowProps {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  onPress: () => void;
+  disabled?: boolean;
+}
+
+function AddOptionRow({
+  icon,
+  title,
+  description,
+  onPress,
+  disabled = false,
+}: AddOptionRowProps) {
+  return (
+    <FadeOutScaleDown
+      onPress={onPress}
+      disabled={disabled}
+      className={`p-3.5 rounded-xl border border-white/[0.06] bg-[#141318] active:bg-[#1E1733] active:border-purple-500/40 ${
+        disabled ? "opacity-50" : ""
+      }`}
+    >
+      <HStack className="items-center justify-between">
+        <HStack className="items-center flex-1 mr-3">
+          <Box className="w-10 h-10 rounded-xl bg-purple-950/60 border border-purple-500/20 items-center justify-center mr-3.5">
+            {icon}
+          </Box>
+          <VStack className="flex-1">
+            <Heading
+              numberOfLines={1}
+              className="text-white font-semibold text-sm leading-tight"
+            >
+              {title}
+            </Heading>
+            <Text
+              numberOfLines={1}
+              className="text-zinc-400 text-xs mt-0.5 leading-tight"
+            >
+              {description}
+            </Text>
+          </VStack>
+        </HStack>
+        <ChevronRight size={18} color="#71717A" />
+      </HStack>
+    </FadeOutScaleDown>
+  );
+}
+
 const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const [gray200] = Uniwind.getCSSVariable(["--color-gray-200"]) as string[];
   const hasNavidromeNative = useAuth((s) => s.hasNavidromeNative);
   const serverVersion = useAuth((s) => s.serverVersion);
   const capabilities = useCapabilities();
   const isOnline = useIsOnline();
-  // Any configured downloader surfaces the entry; it leads to the downloaders
-  // list so the user picks which one to add from.
+
   const isLidarrConnected = useLidarr((s) => s.isConnected);
   const isSoulSyncConnected = useSoulSync((s) => s.isConnected);
   const isTidarrConnected = useTidarr((s) => s.isConnected);
   const hasDownloader =
     isLidarrConnected || isSoulSyncConnected || isTidarrConnected;
-  // Prompt playlists need both a configured AudioMuse-AI and an LLM to run the
-  // prompt through — either one the user picked or the deployment's default.
+
   const audioMuseAiProvider = useAudioMuse(selectAiProvider);
   const showAiPlaylist =
     useAudioMuse((s) => s.isConnected) && !!audioMuseAiProvider;
-  // The fingerprint profiles the user's own play history, so it needs a media
-  // server account on top of the AudioMuse connection — the entry stays hidden
-  // until that is configured, since without it the call can only fail.
   const showFingerprint = useAudioMuse(selectFingerprintAvailable);
-  // Both ends are picked in the screen itself, so unlike the fingerprint this
-  // needs nothing but a connection and a library AudioMuse has analysed.
   const showSongPath = useAudioMuse(selectSongPathAvailable);
-  // Seeding the same nearest-neighbour search with a mood cluster or an anchor
-  // instead of a track, so it rides on exactly the analysis similar tracks does.
   const showMoodPlaylist = useAudioMuse(selectSimilarTracksAvailable);
   const showSmartPlaylist =
     capabilities.smartPlaylists &&
@@ -128,10 +168,12 @@ const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
       enablePanDownToClose={true}
       enableHalfExpand={false}
       backgroundStyle={{
-        backgroundColor: "rgb(41, 41, 41)",
+        backgroundColor: "#16141F",
+        borderTopWidth: 1,
+        borderColor: "rgba(139, 92, 246, 0.25)",
       }}
       handleIndicatorStyle={{
-        backgroundColor: "#b3b3b3",
+        backgroundColor: "#71717A",
       }}
     >
       <BottomSheetScrollView
@@ -139,166 +181,107 @@ const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
         contentContainerStyle={{ alignItems: "center" }}
       >
         <Box className="p-6 w-full mb-12">
-          <VStack className="mt-6 gap-y-8">
-            <FadeOutScaleDown
+          <HStack className="items-center mb-6">
+            <Box className="w-10 h-10 rounded-xl bg-purple-950/60 border border-purple-500/30 items-center justify-center mr-3.5">
+              <Plus size={20} color="#A78BFA" />
+            </Box>
+            <VStack className="flex-1">
+              <Heading className="text-white font-bold" size="md">
+                {t("app.create.title", { defaultValue: "Add to Library" })}
+              </Heading>
+              <Text className="text-zinc-400 text-xs mt-0.5">
+                Create playlists or add new music
+              </Text>
+            </VStack>
+          </HStack>
+
+          <VStack className="gap-y-2.5">
+            <AddOptionRow
+              icon={<ListMusic size={22} color="#A78BFA" />}
+              title={t("app.create.playlistTitle")}
+              description={t("app.create.playlistDescription")}
               onPress={handleCreatePlaylistPress}
               disabled={!isOnline}
-            >
-              <HStack className="items-center">
-                <ListMusic size={32} color={gray200} />
-                <VStack className="ml-4 flex-1">
-                  <Heading numberOfLines={1} className="text-white">
-                    {t("app.create.playlistTitle")}
-                  </Heading>
-                  <Text className="text-md text-gray-200 flex-1">
-                    {t("app.create.playlistDescription")}
-                  </Text>
-                </VStack>
-              </HStack>
-            </FadeOutScaleDown>
+            />
+
             {showSmartPlaylist && (
-              <FadeOutScaleDown
+              <AddOptionRow
+                icon={<Wand2 size={22} color="#A78BFA" />}
+                title={t("app.create.smartPlaylistTitle")}
+                description={t("app.create.smartPlaylistDescription")}
                 onPress={handleCreateSmartPlaylistPress}
                 disabled={!isOnline}
-              >
-                <HStack className="items-center">
-                  <Wand2 size={32} color={gray200} />
-                  <VStack className="ml-4 flex-1">
-                    <Heading numberOfLines={1} className="text-white">
-                      {t("app.create.smartPlaylistTitle")}
-                    </Heading>
-                    <Text className="text-md text-gray-200 flex-1">
-                      {t("app.create.smartPlaylistDescription")}
-                    </Text>
-                  </VStack>
-                </HStack>
-              </FadeOutScaleDown>
+              />
             )}
+
             {showAiPlaylist && (
-              <FadeOutScaleDown
+              <AddOptionRow
+                icon={<Sparkles size={22} color="#A78BFA" />}
+                title={t("app.create.aiPlaylistTitle")}
+                description={t("app.create.aiPlaylistDescription")}
                 onPress={handleCreateAiPlaylistPress}
                 disabled={!isOnline}
-              >
-                <HStack className="items-center">
-                  <Sparkles size={32} color={gray200} />
-                  <VStack className="ml-4 flex-1">
-                    <Heading numberOfLines={1} className="text-white">
-                      {t("app.create.aiPlaylistTitle")}
-                    </Heading>
-                    <Text className="text-md text-gray-200 flex-1">
-                      {t("app.create.aiPlaylistDescription")}
-                    </Text>
-                  </VStack>
-                </HStack>
-              </FadeOutScaleDown>
+              />
             )}
+
             {showFingerprint && (
-              <FadeOutScaleDown
+              <AddOptionRow
+                icon={<Fingerprint size={22} color="#A78BFA" />}
+                title={t("app.create.fingerprintTitle")}
+                description={t("app.create.fingerprintDescription")}
                 onPress={handleCreateFingerprintPlaylistPress}
                 disabled={!isOnline}
-              >
-                <HStack className="items-center">
-                  <Fingerprint size={32} color={gray200} />
-                  <VStack className="ml-4 flex-1">
-                    <Heading numberOfLines={1} className="text-white">
-                      {t("app.create.fingerprintTitle")}
-                    </Heading>
-                    <Text className="text-md text-gray-200 flex-1">
-                      {t("app.create.fingerprintDescription")}
-                    </Text>
-                  </VStack>
-                </HStack>
-              </FadeOutScaleDown>
+              />
             )}
+
             {showSongPath && (
-              <FadeOutScaleDown
+              <AddOptionRow
+                icon={<Waypoints size={22} color="#A78BFA" />}
+                title={t("app.create.songPathTitle")}
+                description={t("app.create.songPathDescription")}
                 onPress={handleCreateSongPathPress}
                 disabled={!isOnline}
-              >
-                <HStack className="items-center">
-                  <Waypoints size={32} color={gray200} />
-                  <VStack className="ml-4 flex-1">
-                    <Heading numberOfLines={1} className="text-white">
-                      {t("app.create.songPathTitle")}
-                    </Heading>
-                    <Text className="text-md text-gray-200 flex-1">
-                      {t("app.create.songPathDescription")}
-                    </Text>
-                  </VStack>
-                </HStack>
-              </FadeOutScaleDown>
+              />
             )}
+
             {showMoodPlaylist && (
-              <FadeOutScaleDown
+              <AddOptionRow
+                icon={<Drama size={22} color="#A78BFA" />}
+                title={t("app.create.moodPlaylistTitle")}
+                description={t("app.create.moodPlaylistDescription")}
                 onPress={handleCreateMoodPlaylistPress}
                 disabled={!isOnline}
-              >
-                <HStack className="items-center">
-                  <Drama size={32} color={gray200} />
-                  <VStack className="ml-4 flex-1">
-                    <Heading numberOfLines={1} className="text-white">
-                      {t("app.create.moodPlaylistTitle")}
-                    </Heading>
-                    <Text className="text-md text-gray-200 flex-1">
-                      {t("app.create.moodPlaylistDescription")}
-                    </Text>
-                  </VStack>
-                </HStack>
-              </FadeOutScaleDown>
+              />
             )}
+
             {capabilities.internetRadio && (
-              <FadeOutScaleDown
+              <AddOptionRow
+                icon={<Radio size={22} color="#A78BFA" />}
+                title={t("app.create.internetRadioStationTitle")}
+                description={t("app.create.internetRadioStationDescription")}
                 onPress={handleCreateInternetRadioStationPress}
                 disabled={!isOnline}
-              >
-                <HStack className="items-center">
-                  <Radio size={32} color={gray200} />
-                  <VStack className="ml-4 flex-1">
-                    <Heading numberOfLines={1} className="text-white">
-                      {t("app.create.internetRadioStationTitle")}
-                    </Heading>
-                    <Text className="text-md text-gray-200 flex-1">
-                      {t("app.create.internetRadioStationDescription")}
-                    </Text>
-                  </VStack>
-                </HStack>
-              </FadeOutScaleDown>
+              />
             )}
+
             {capabilities.podcasts && (
-              <FadeOutScaleDown
+              <AddOptionRow
+                icon={<Podcast size={22} color="#A78BFA" />}
+                title={t("app.create.podcastChannelTitle")}
+                description={t("app.create.podcastChannelDescription")}
                 onPress={handleCreatePodcastChannelPress}
                 disabled={!isOnline}
-              >
-                <HStack className="items-center">
-                  <Podcast size={32} color={gray200} />
-                  <VStack className="ml-4 flex-1">
-                    <Heading numberOfLines={1} className="text-white">
-                      {t("app.create.podcastChannelTitle")}
-                    </Heading>
-                    <Text className="text-md text-gray-200 flex-1">
-                      {t("app.create.podcastChannelDescription")}
-                    </Text>
-                  </VStack>
-                </HStack>
-              </FadeOutScaleDown>
+              />
             )}
+
             {hasDownloader && (
-              <FadeOutScaleDown
+              <AddOptionRow
+                icon={<CloudDownload size={22} color="#A78BFA" />}
+                title={t("app.create.downloaderTitle")}
+                description={t("app.create.downloaderDescription")}
                 onPress={handleAddMusicPress}
                 disabled={!isOnline}
-              >
-                <HStack className="items-center">
-                  <CloudDownload size={32} color={gray200} />
-                  <VStack className="ml-4 flex-1">
-                    <Heading numberOfLines={1} className="text-white">
-                      {t("app.create.downloaderTitle")}
-                    </Heading>
-                    <Text className="text-md text-gray-200 flex-1">
-                      {t("app.create.downloaderDescription")}
-                    </Text>
-                  </VStack>
-                </HStack>
-              </FadeOutScaleDown>
+              />
             )}
           </VStack>
         </Box>

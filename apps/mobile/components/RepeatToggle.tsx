@@ -18,6 +18,7 @@ type RepeatToggleProps = {
   mode: RepeatMode;
   onPress: () => void;
   size?: number;
+  activeColor?: string;
   disabled?: boolean;
   hitSlop?: ComponentProps<typeof Pressable>["hitSlop"];
 };
@@ -30,13 +31,15 @@ export default function RepeatToggle({
   mode,
   onPress,
   size = 24,
+  activeColor,
   disabled = false,
   hitSlop,
 }: RepeatToggleProps) {
-  const [emerald500, white] = Uniwind.getCSSVariable([
-    "--color-emerald-500",
+  const [purple500, white] = Uniwind.getCSSVariable([
+    "--color-purple-500",
     "--color-white",
   ]) as string[];
+  const accent = activeColor ?? purple500 ?? "#8B5CF6";
 
   // color: 0 = off (white), 1 = active (emerald). one: 0 = Repeat, 1 = Repeat1.
   const color = useSharedValue(mode === "off" ? 0 : 1);
@@ -92,14 +95,17 @@ export default function RepeatToggle({
           <Repeat size={size} color={white} />
         </Animated.View>
         <Animated.View style={[styles.fill, repeatEmeraldStyle]}>
-          <Repeat size={size} color={emerald500} />
+          <Repeat size={size} color={accent} />
         </Animated.View>
         <Animated.View style={[styles.fill, repeatOneStyle]}>
-          <Repeat1 size={size} color={emerald500} />
+          <Repeat1 size={size} color={accent} />
         </Animated.View>
       </Box>
       <Animated.View style={[styles.dotWrap, dotStyle]} pointerEvents="none">
-        <Box className="bg-emerald-500 rounded-full size-1" />
+        <Box
+          style={{ backgroundColor: accent }}
+          className="rounded-full size-1"
+        />
       </Animated.View>
     </AnimatedPressable>
   );

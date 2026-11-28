@@ -62,5 +62,9 @@ public class SslTrustModule: Module {
     AsyncFunction("getProxyInfo") { () -> [String: Any]? in
       SslTrustProxy.shared.info()
     }
+
+    Function("getStorageEncryptionKey") { () -> String in
+      StorageKeyManager.getOrCreateStorageKey()
+    }
   }
 }

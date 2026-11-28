@@ -6,7 +6,6 @@ import X from "lucide-react-native/dist/esm/icons/x.mjs";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Uniwind } from "uniwind";
 import EmptyDisplay from "@/components/EmptyDisplay";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import RecentSearchListItem from "@/components/search/RecentSearchListItem";
@@ -27,9 +26,6 @@ import { goBackOrHome } from "@/utils/navigation";
 import { cn } from "@/utils/tailwind";
 
 export default function RecentSearchesScreen() {
-  const [primary50] = Uniwind.getCSSVariable([
-    "--color-primary-50",
-  ]) as string[];
   const { t } = useTranslation();
   const router = useRouter();
   const screenBottomPadding = useScreenBottomPadding();
@@ -57,7 +53,7 @@ export default function RecentSearchesScreen() {
     debounce(() => setDebouncedQuery(query));
   }, [query, debounce]);
   const musicFolderId = useCurrentMusicFolderId();
-  const { data, isLoading, error } = useSearch3(debouncedQuery, {
+  const { data } = useSearch3(debouncedQuery, {
     albumCount: 12,
     albumOffset: 0,
     songCount: 12,
@@ -68,7 +64,7 @@ export default function RecentSearchesScreen() {
   });
 
   const searchData = useMemo(() => {
-    if (!data || !data?.searchResult3) {
+    if (!data?.searchResult3) {
       return [];
     }
 
@@ -114,27 +110,31 @@ export default function RecentSearchesScreen() {
   };
 
   return (
-    <Box className="h-full">
+    <Box className="h-full bg-[#0A0A0C]">
       <Box
-        className="bg-primary-600 px-6 py-6"
-        style={{ paddingTop: insets.top + 24 }}
+        className="px-5 pb-3 bg-[#0A0A0C]"
+        style={{ paddingTop: Math.max(insets.top, 12) + 6 }}
       >
         <HStack className="items-center">
           <FadeOutScaleDown
-            className="mr-4"
+            className="mr-3 p-1"
             onPress={() => goBackOrHome(router)}
           >
             <ArrowLeft size={24} color="white" />
           </FadeOutScaleDown>
           <form.Field name="query">
             {(field) => (
-              <Input className="flex-1 border-0">
+              <Input className="flex-1 h-12 bg-[#14131A] border border-purple-500/40 rounded-2xl px-3 items-center">
                 <InputField
                   disableFullscreenUI
                   autoFocus
-                  className="text-white text-xl"
-                  placeholder={t("app.search.inputPlaceholder")}
-                  placeholderTextColor={primary50}
+                  className="text-white text-base py-0"
+                  placeholder={t("app.search.title", {
+                    defaultValue: "Search",
+                  })}
+                  placeholderTextColor="#9CA3AF"
+                  cursorColor="#8B5CF6"
+                  selectionColor="rgba(139, 92, 246, 0.4)"
                   type="text"
                   value={field.state.value}
                   onChangeText={field.handleChange}
@@ -144,10 +144,10 @@ export default function RecentSearchesScreen() {
                 />
                 <InputSlot
                   testID="search-clear-button"
-                  className="pr-3"
+                  className="pr-2"
                   onPress={handleSearchClearPress}
                 >
-                  <InputIcon as={X} size="xl" />
+                  <InputIcon as={X} size="md" color="#A1A1AA" />
                 </InputSlot>
               </Input>
             )}

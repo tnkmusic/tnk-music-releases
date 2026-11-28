@@ -221,3 +221,7 @@ export const getStarred = async (_params: { musicFolderId?: string } = {}) =>
 
 export const getStarred2 = async (_params: { musicFolderId?: string } = {}) =>
   subsonicRequest<{ starred2: Starred2 }>("/rest/getStarred2");
+
+export const getRecentlyPlayedSongs = async (
+  _params: { size?: number; offset?: number; musicFolderId?: string } = {},
+) => okEnvelope<{ songs: Songs }>({ songs: { song: [] } });

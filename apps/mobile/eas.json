@@ -5,18 +5,20 @@
   },
   "build": {
     "development": {
+      "bun": "1.3.13",
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
       "env": {
         "EXPO_PUBLIC_OPENSUBSONIC_API_VERSION": "1.16.1",
-        "EXPO_PUBLIC_CLIENT_NAME": "wavio",
+        "EXPO_PUBLIC_CLIENT_NAME": "TnK Music",
         "EXPO_PUBLIC_ENV": "development",
         "APP_VARIANT": "development",
         "EXPO_PUBLIC_DISTRIBUTION": "github"
       }
     },
     "preview": {
+      "bun": "1.3.13",
       "android": {
         "buildType": "apk",
         "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a"
@@ -25,18 +27,35 @@
       "environment": "preview",
       "env": {
         "EXPO_PUBLIC_OPENSUBSONIC_API_VERSION": "1.16.1",
-        "EXPO_PUBLIC_CLIENT_NAME": "wavio",
+        "EXPO_PUBLIC_CLIENT_NAME": "TnK Music",
         "EXPO_PUBLIC_ENV": "preview",
         "APP_VARIANT": "preview",
         "EXPO_PUBLIC_DISTRIBUTION": "github"
       }
     },
+    "beta": {
+      "bun": "1.3.13",
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a"
+      },
+      "distribution": "internal",
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_OPENSUBSONIC_API_VERSION": "1.16.1",
+        "EXPO_PUBLIC_CLIENT_NAME": "TnK Music",
+        "EXPO_PUBLIC_ENV": "preview",
+        "APP_VARIANT": "beta",
+        "EXPO_PUBLIC_DISTRIBUTION": "github"
+      }
+    },
     "production": {
+      "bun": "1.3.13",
       "autoIncrement": true,
       "environment": "production",
       "env": {
         "EXPO_PUBLIC_OPENSUBSONIC_API_VERSION": "1.16.1",
-        "EXPO_PUBLIC_CLIENT_NAME": "wavio",
+        "EXPO_PUBLIC_CLIENT_NAME": "TnK Music",
         "EXPO_PUBLIC_ENV": "production",
         "APP_VARIANT": "production",
         "EXPO_PUBLIC_DISTRIBUTION": "store"

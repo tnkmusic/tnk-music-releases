@@ -1,8 +1,8 @@
+import Check from "lucide-react-native/dist/esm/icons/check.mjs";
 import Disc3 from "lucide-react-native/dist/esm/icons/disc-3.mjs";
+import EllipsisVertical from "lucide-react-native/dist/esm/icons/ellipsis-vertical.mjs";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import { Uniwind } from "uniwind";
-import DownloadedBadge from "@/components/DownloadedBadge";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import { Box } from "@/components/ui/box";
@@ -38,10 +38,10 @@ function AlbumListItem({
   layout = "vertical",
   className = "",
 }: AlbumListItemProps) {
-  const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
   const { t } = useTranslation();
   const isDetailCached = useIsDetailCached(["album", album.id]);
   const isDownloaded = useIsCollectionAvailableOffline("album", album.id);
+  const artworkSize = layout === "vertical" ? 240 : 360;
   return (
     <FadeOutScaleDown
       href={`/albums/${album.id}`}
@@ -50,71 +50,91 @@ function AlbumListItem({
         "mt-0": layout === "vertical" && index === 0,
         "pt-4": layout === "vertical" && index !== 0,
         "px-6": layout === "vertical",
-        "mr-6": layout === "horizontal",
+        "mr-3.5": layout === "horizontal",
         "mb-4 px-2": layout === "grid",
       })}
     >
       <VStack
-        className={cn("transition duration-100 gap-y-2", {
-          "w-32": layout === "horizontal",
+        className={cn("transition duration-100 gap-y-1.5", {
+          "w-36": layout === "horizontal",
           "flex-row items-center": layout === "vertical",
         })}
       >
-        <ImageWithFallback
-          source={
-            album.coverArt ? { uri: artworkUrl(album.coverArt) } : undefined
-          }
-          // size="none" in grid so the Image's default md size (h-20 w-20)
-          // isn't injected — the grid cell sizes purely off w-full +
-          // aspect-square, and a stray h-20 would shrink cover art below the
-          // square fallback box.
-          size={layout === "grid" ? "none" : "md"}
-          className={cn("rounded-md aspect-square", {
-            "w-32 h-32": layout === "horizontal",
-            "w-24 h-24": layout === "vertical",
-            "w-full": layout === "grid",
-          })}
-          alt="Album cover"
-          fallback={
-            <Box
-              className={cn(
-                "rounded-md bg-primary-600 items-center justify-center aspect-square",
-                {
-                  "w-32 h-32": layout === "horizontal",
-                  "w-24 h-24": layout === "vertical",
-                  "w-full": layout === "grid",
-                },
-              )}
-            >
-              <Disc3 size={48} color={white} />
+        <Box className="relative">
+          <ImageWithFallback
+            source={
+              album.coverArt
+                ? { uri: artworkUrl(album.coverArt, artworkSize) }
+                : undefined
+            }
+            // size="none" in grid so the Image's default md size (h-20 w-20)
+            // isn't injected — the grid cell sizes purely off w-full +
+            // aspect-square, and a stray h-20 would shrink cover art below the
+            // square fallback box.
+            size={layout === "grid" ? "none" : "md"}
+            className={cn("rounded-2xl aspect-square overflow-hidden", {
+              "w-36 h-36": layout === "horizontal",
+              "w-24 h-24 rounded-md": layout === "vertical",
+              "w-full": layout === "grid",
+            })}
+            alt="Album cover"
+            fallback={
+              <Box
+                className={cn(
+                  "rounded-2xl bg-purple-950/60 border border-purple-500/20 items-center justify-center aspect-square",
+                  {
+                    "w-36 h-36": layout === "horizontal",
+                    "w-24 h-24 rounded-md": layout === "vertical",
+                    "w-full": layout === "grid",
+                  },
+                )}
+              >
+                <Disc3 size={48} color="white" />
+              </Box>
+            }
+          />
+          {isDownloaded && (
+            <Box className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#8B5CF6] items-center justify-center shadow-md">
+              <Check size={11} color="white" strokeWidth={3} />
             </Box>
-          }
-        />
+          )}
+        </Box>
         <VStack
           className={cn({
             "flex-col ml-4 flex-1": layout === "vertical",
+            "w-full mt-1": layout === "horizontal",
           })}
         >
-          {album.releaseTypes && album.releaseTypes.length > 0 ? (
-            <Text numberOfLines={1} className="text-md text-primary-100">
-              {formatReleaseTypes(album.releaseTypes, t)}
-            </Text>
-          ) : (
-            <Text className="text-md text-primary-100" numberOfLines={1}>
-              {" "}
-            </Text>
-          )}
-          <HStack className="items-center gap-x-2">
-            {isDownloaded && <DownloadedBadge />}
+          {layout !== "horizontal" &&
+            (album.releaseTypes && album.releaseTypes.length > 0 ? (
+              <Text numberOfLines={1} className="text-md text-primary-100">
+                {formatReleaseTypes(album.releaseTypes, t)}
+              </Text>
+            ) : (
+              <Text className="text-md text-primary-100" numberOfLines={1}>
+                {" "}
+              </Text>
+            ))}
+          <HStack className="items-center justify-between gap-x-1">
             <Heading
               size={layout === "vertical" ? "lg" : "sm"}
-              className="text-white flex-1"
+              className="text-white font-bold flex-1"
               numberOfLines={layout === "grid" ? 2 : 1}
             >
               {album.name}
             </Heading>
+            {layout === "horizontal" && (
+              <EllipsisVertical size={16} color="#A1A1AA" />
+            )}
           </HStack>
-          <Text numberOfLines={2} className="text-md text-primary-100">
+          <Text
+            numberOfLines={1}
+            className={cn({
+              "text-md text-primary-100": layout === "vertical",
+              "text-xs text-zinc-400 mt-0.5": layout === "horizontal",
+              "text-xs text-primary-100": layout === "grid",
+            })}
+          >
             {layout === "vertical"
               ? album.year
               : album.artist || t("app.shared.unknownArtist")}

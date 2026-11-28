@@ -74,17 +74,17 @@ function TranscodeContent({
   );
 }
 
-// An emerald highlight that slowly sweeps left→right across the text. The text
+// A purple highlight that slowly sweeps left→right across the text. The text
 // is filled at a constant white/70 (matching the static line) via a base layer;
-// a translucent emerald band translates over it under a text-shaped mask.
+// a translucent purple band translates over it under a text-shaped mask.
 function GradientSweepText({
   from,
   to,
-  emerald,
+  accentColor,
 }: {
   from: string;
   to: string;
-  emerald: string;
+  accentColor: string;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const translateX = useSharedValue(0);
@@ -158,7 +158,7 @@ function GradientSweepText({
             ]}
           >
             <LinearGradient
-              colors={["transparent", emerald, "transparent"]}
+              colors={["transparent", accentColor, "transparent"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={{ flex: 1 }}
@@ -176,8 +176,8 @@ export default function AudioQualityLine({
   track: QueueTrack | null;
 }) {
   const { t } = useTranslation();
-  const [emerald500] = Uniwind.getCSSVariable([
-    "--color-emerald-500",
+  const [purple500] = Uniwind.getCSSVariable([
+    "--color-purple-500",
   ]) as string[];
   // Subscriptions only: trackTranscodeInfo reads this state imperatively, but
   // the prediction must recompute when streaming settings change or on a
@@ -244,7 +244,7 @@ export default function AudioQualityLine({
         <GradientSweepText
           from={transcode.fromLabel}
           to={transcode.toLabel}
-          emerald={emerald500}
+          accentColor={purple500 ?? "#8B5CF6"}
         />
       </View>
     );

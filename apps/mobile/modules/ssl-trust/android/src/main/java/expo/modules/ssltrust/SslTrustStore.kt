@@ -18,6 +18,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509ExtendedKeyManager
+import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -74,6 +75,12 @@ object SslTrustStore {
   fun isCertificateTrusted(hostname: String): Boolean =
     entries.containsKey(hostname.lowercase())
 
+  /** Whether the specific hostname is explicitly trusted AND matches the leaf certificate fingerprint. */
+  fun isCertificateTrustedForHost(hostname: String, fingerprint: String): Boolean {
+    val entry = entries[hostname.lowercase()] ?: return false
+    return entry.sha256Fingerprint.equals(fingerprint.trim(), ignoreCase = true)
+  }
+
   fun getTrustedCertificates(): List<Map<String, Any?>> =
     entries.values.map {
       mapOf(
@@ -103,7 +110,7 @@ object SslTrustStore {
   }
 
   /** Whether any trusted entry matches this exact leaf fingerprint. */
-  fun isFingerprintTrusted(fingerprint: String): Boolean =
+  fun isFingerprintRegistered(fingerprint: String): Boolean =
     entries.values.any { it.sha256Fingerprint.equals(fingerprint, true) }
 
   // --- mTLS client certificates ---------------------------------------------
@@ -387,30 +394,88 @@ class MtlsKeyManager : X509ExtendedKeyManager() {
 }
 
 /**
- * X509TrustManager that defers to the system, then accepts a connection whose
- * leaf certificate fingerprint is in the trust store. Re-evaluated on every
- * handshake, so a rotated certificate fails until re-trusted.
+ * X509ExtendedTrustManager that defers to the system trust manager, and only accepts
+ * a connection if the leaf certificate fingerprint matches the exact entry pinned
+ * for the peer host.
  */
 class AppTrustManager(
   private val system: X509TrustManager,
-) : X509TrustManager {
+) : X509ExtendedTrustManager() {
   override fun checkClientTrusted(
     chain: Array<out X509Certificate>?, authType: String?,
   ) = system.checkClientTrusted(chain, authType)
 
+  override fun checkClientTrusted(
+    chain: Array<out X509Certificate>?, authType: String?, socket: Socket?,
+  ) {
+    if (system is X509ExtendedTrustManager) {
+      system.checkClientTrusted(chain, authType, socket)
+    } else {
+      system.checkClientTrusted(chain, authType)
+    }
+  }
+
+  override fun checkClientTrusted(
+    chain: Array<out X509Certificate>?, authType: String?, engine: SSLEngine?,
+  ) {
+    if (system is X509ExtendedTrustManager) {
+      system.checkClientTrusted(chain, authType, engine)
+    } else {
+      system.checkClientTrusted(chain, authType)
+    }
+  }
+
   override fun checkServerTrusted(
     chain: Array<out X509Certificate>?, authType: String?,
   ) {
+    // When called without Socket or SSLEngine context, host cannot be determined;
+    // strictly defer to system trust to prevent cross-host certificate acceptance.
+    system.checkServerTrusted(chain, authType)
+  }
+
+  override fun checkServerTrusted(
+    chain: Array<out X509Certificate>?, authType: String?, socket: Socket?,
+  ) {
     try {
-      system.checkServerTrusted(chain, authType)
-      return
+      if (system is X509ExtendedTrustManager) {
+        system.checkServerTrusted(chain, authType, socket)
+      } else {
+        system.checkServerTrusted(chain, authType)
+      }
     } catch (e: java.security.cert.CertificateException) {
       val leaf = chain?.firstOrNull() ?: throw e
+      val host = peerHost(socket) ?: throw e
       val fingerprint = SslTrustStore.getFingerprint(leaf)
-      if (!SslTrustStore.isFingerprintTrusted(fingerprint)) throw e
+      if (!SslTrustStore.isCertificateTrustedForHost(host, fingerprint)) throw e
+    }
+  }
+
+  override fun checkServerTrusted(
+    chain: Array<out X509Certificate>?, authType: String?, engine: SSLEngine?,
+  ) {
+    try {
+      if (system is X509ExtendedTrustManager) {
+        system.checkServerTrusted(chain, authType, engine)
+      } else {
+        system.checkServerTrusted(chain, authType)
+      }
+    } catch (e: java.security.cert.CertificateException) {
+      val leaf = chain?.firstOrNull() ?: throw e
+      val host = engine?.peerHost ?: throw e
+      val fingerprint = SslTrustStore.getFingerprint(leaf)
+      if (!SslTrustStore.isCertificateTrustedForHost(host, fingerprint)) throw e
     }
   }
 
   override fun getAcceptedIssuers(): Array<X509Certificate> =
     system.acceptedIssuers
+
+  private fun peerHost(socket: Socket?): String? {
+    val ssl = socket as? SSLSocket ?: return null
+    return try {
+      ssl.handshakeSession?.peerHost
+    } catch (e: Exception) {
+      null
+    } ?: ssl.inetAddress?.hostName
+  }
 }

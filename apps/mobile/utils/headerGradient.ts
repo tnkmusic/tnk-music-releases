@@ -1,5 +1,5 @@
-// The one green every header tint in the app is built from.
-export const HEADER_TINT = [29, 56, 42] as const;
+// The atmospheric purple tint every header tint in the app is built from.
+export const HEADER_TINT = [38, 22, 64] as const;
 
 export const headerTintAlpha = (alpha: number) =>
   `rgba(${HEADER_TINT.join(", ")}, ${alpha})`;

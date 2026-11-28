@@ -154,7 +154,7 @@ export default function DrawerMenu({ onClose }: DrawerMenuProps) {
 
   return (
     <View
-      className="flex-1 bg-primary-600"
+      className="flex-1 bg-[#0A0A0C]"
       style={{
         paddingTop: top,
         paddingBottom: bottom,
@@ -170,7 +170,7 @@ export default function DrawerMenu({ onClose }: DrawerMenuProps) {
       >
         <HStack
           className={cn(
-            "flex-1 items-center m-1 border-b-2 border-primary-500",
+            "flex-1 items-center m-1 border-b border-primary-700/60",
             isWideLayout ? "px-4 py-2" : "p-4",
           )}
         >
@@ -184,7 +184,7 @@ export default function DrawerMenu({ onClose }: DrawerMenuProps) {
               });
             }}
           >
-            <Avatar className="mr-4 bg-primary-400 w-10 h-10">
+            <Avatar className="mr-4 bg-primary-400 w-10 h-10 border-2 border-purple-500">
               <AvatarFallbackText className="font-body">
                 {username}
               </AvatarFallbackText>
@@ -332,7 +332,7 @@ export default function DrawerMenu({ onClose }: DrawerMenuProps) {
         </VStack>
         <VStack
           className={cn(
-            "border-t-2 border-primary-500",
+            "border-t border-primary-700/60",
             isWideLayout ? "mt-2 pt-3" : "mt-4 pt-4",
           )}
         >

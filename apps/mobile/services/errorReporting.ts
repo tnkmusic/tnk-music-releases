@@ -521,6 +521,14 @@ export function reportError(
     console.error(`[${ctx.area}]`, ctx.endpoint ?? "", error);
     return;
   }
+  if (process.env.NODE_ENV !== "test") {
+    try {
+      const useApp = require("@/stores/app").default;
+      if (!useApp.getState().crashReportingEnabled) return;
+    } catch {
+      return;
+    }
+  }
   const normalized = toError(error, ctx);
   const status = ctx.status ?? httpStatus(error);
   withScope((scope) => {
@@ -559,20 +567,23 @@ export function reportBreadcrumb(
   data?: Record<string, unknown>,
 ): void {
   if (__DEV__) return;
+  if (process.env.NODE_ENV !== "test") {
+    try {
+      const useApp = require("@/stores/app").default;
+      if (!useApp.getState().crashReportingEnabled) return;
+    } catch {
+      return;
+    }
+  }
   addBreadcrumb({ category, message, level: "info", data });
 }
 
 // --- PII scrubbing (wired into Sentry.init) --------------------------------
 //
-// `sendDefaultPii` is on, and Subsonic authenticates by putting the password
-// (`p`) — or token/salt (`t`/`s`) — directly in the request query string. The
-// default HTTP-breadcrumb integration and event request data would otherwise
-// ship those credentials to Sentry. Strip them from any URL, plus the Jellyfin
-// (`Authorization`, plus the legacy `X-Emby-Token`/`X-Emby-Authorization` we no
-// longer send but may still see in old breadcrumbs) and Taddy
-// (`X-API-KEY`/`X-USER-ID`) auth headers, before anything leaves the device.
+// Strip credentials Subsonic/Jellyfin/Taddy carry in request URLs and auth
+// headers before any breadcrumb or event leaves the device.
 const SENSITIVE_PARAM_RE =
-  /([?&](?:p|password|u|username|s|t|salt|token|api[-_]?key)=)[^&#]*/gi;
+  /([?&](?:p|password|u|username|s|t|salt|token|api[-_]?key|auth|secret|bearer|session|ticket)=)[^&#]*/gi;
 
 const SENSITIVE_HEADER_KEYS = new Set([
   "x-emby-token",
@@ -607,13 +618,48 @@ function scrubHeaders(headers?: Record<string, unknown>): void {
 }
 
 export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
-  if (breadcrumb.data && typeof breadcrumb.data.url === "string") {
-    breadcrumb.data.url = scrubUrl(breadcrumb.data.url);
+  if (breadcrumb.data) {
+    if (typeof breadcrumb.data.url === "string") {
+      breadcrumb.data.url = scrubUrl(breadcrumb.data.url);
+    }
+    // Filter sensitive track metadata, queries, and file paths from breadcrumbs
+    for (const key of Object.keys(breadcrumb.data)) {
+      const lower = key.toLowerCase();
+      if (
+        lower.includes("title") ||
+        lower.includes("artist") ||
+        lower.includes("album") ||
+        lower.includes("query") ||
+        lower.includes("path") ||
+        lower.includes("password") ||
+        lower.includes("token") ||
+        lower.includes("secret")
+      ) {
+        breadcrumb.data[key] = "[Filtered]";
+      }
+    }
   }
   return breadcrumb;
 }
 
-export function scrubEvent(event: ErrorEvent): ErrorEvent {
+export function scrubEvent(event: ErrorEvent): ErrorEvent | null {
+  // If user has not enabled crash reporting (or disabled it mid-session), drop the event entirely
+  if (process.env.NODE_ENV !== "test") {
+    try {
+      const useApp = require("@/stores/app").default;
+      if (!useApp.getState().crashReportingEnabled) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  if (event.user) {
+    delete (event.user as Record<string, unknown>).ip_address;
+    delete (event.user as Record<string, unknown>).email;
+    delete (event.user as Record<string, unknown>).username;
+  }
   const request = event.request;
   if (request) {
     request.url = scrubUrl(request.url);

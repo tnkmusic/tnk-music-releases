@@ -6,7 +6,6 @@ import X from "lucide-react-native/dist/esm/icons/x.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Uniwind } from "uniwind";
 import AudioMuseSearchResults from "@/components/audiomuse/AudioMuseSearchResults";
 import EmptyDisplay from "@/components/EmptyDisplay";
 import ErrorDisplay from "@/components/ErrorDisplay";
@@ -30,9 +29,6 @@ import { goBackOrHome } from "@/utils/navigation";
 import { cn } from "@/utils/tailwind";
 
 export default function SearchResultsScreen() {
-  const [primary50] = Uniwind.getCSSVariable([
-    "--color-primary-50",
-  ]) as string[];
   const { t } = useTranslation();
   const { query } = useLocalSearchParams<{ query: string }>();
   const [filter, setFilter] = useState<
@@ -153,26 +149,26 @@ export default function SearchResultsScreen() {
   };
 
   return (
-    <Box className="h-full flex-1">
+    <Box className="h-full flex-1 bg-[#0A0A0C]">
       <Box
-        className="bg-primary-600 px-6 py-6 mb-6"
-        style={{ paddingTop: insets.top + 24 }}
+        className="px-5 pb-3 bg-[#0A0A0C]"
+        style={{ paddingTop: Math.max(insets.top, 12) + 6 }}
       >
         <HStack className="items-center">
           <FadeOutScaleDown
-            className="mr-4"
+            className="mr-3 p-1"
             onPress={() => goBackOrHome(router)}
           >
             <ArrowLeft size={24} color="white" />
           </FadeOutScaleDown>
           <form.Field name="query">
             {(field) => (
-              <Input className="flex-1 border-0">
+              <Input className="flex-1 h-12 bg-[#14131A] border border-purple-500/40 rounded-2xl px-3 items-center">
                 <InputField
                   disableFullscreenUI
-                  className="text-white text-xl"
+                  className="text-white text-base py-0"
                   placeholder={t("app.search.inputPlaceholder")}
-                  placeholderTextColor={primary50}
+                  placeholderTextColor="#A1A1AA"
                   type="text"
                   value={field.state.value}
                   onChangeText={field.handleChange}
@@ -180,8 +176,8 @@ export default function SearchResultsScreen() {
                   onSubmitEditing={handleSubmitQuery}
                   enterKeyHint="search"
                 />
-                <InputSlot className="pr-3" onPress={handleSearchClearPress}>
-                  <InputIcon as={X} size="xl" />
+                <InputSlot className="pr-2" onPress={handleSearchClearPress}>
+                  <InputIcon as={X} size="md" color="#A1A1AA" />
                 </InputSlot>
               </Input>
             )}
@@ -211,7 +207,7 @@ export default function SearchResultsScreen() {
             <FadeOutScaleDown onPress={() => handleFilterPress("albums")}>
               <Badge
                 className={cn("rounded-full bg-primary-500 px-4 py-1 mr-2", {
-                  "bg-emerald-500 text-primary-800": filter.includes("albums"),
+                  "bg-purple-500 text-white": filter.includes("albums"),
                 })}
               >
                 <BadgeText className="normal-case text-md text-white">
@@ -222,7 +218,7 @@ export default function SearchResultsScreen() {
             <FadeOutScaleDown onPress={() => handleFilterPress("artists")}>
               <Badge
                 className={cn("rounded-full bg-primary-500 px-4 py-1 mr-2", {
-                  "bg-emerald-500 text-primary-800": filter.includes("artists"),
+                  "bg-purple-500 text-white": filter.includes("artists"),
                 })}
               >
                 <BadgeText className="normal-case text-md text-white">
@@ -233,7 +229,7 @@ export default function SearchResultsScreen() {
             <FadeOutScaleDown onPress={() => handleFilterPress("songs")}>
               <Badge
                 className={cn("rounded-full bg-primary-500 px-4 py-1 mr-2", {
-                  "bg-emerald-500 text-primary-800": filter.includes("songs"),
+                  "bg-purple-500 text-white": filter.includes("songs"),
                 })}
               >
                 <BadgeText className="normal-case text-md text-white">

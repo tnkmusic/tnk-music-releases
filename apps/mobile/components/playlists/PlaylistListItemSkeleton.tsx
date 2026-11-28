@@ -18,14 +18,20 @@ export default function PlaylistListItemSkeleton({
         "mt-6": layout === "vertical" && index === 0,
         "mt-4": layout === "vertical",
         "mx-6": layout === "vertical",
-        "mr-6": layout === "horizontal",
-        "w-32": layout === "horizontal",
+        "mr-3.5": layout === "horizontal",
+        "w-36": layout === "horizontal",
         "flex-row items-center": layout === "vertical",
       })}
     >
-      <Box className="bg-primary-600">
+      <Box className="bg-primary-600 rounded-2xl overflow-hidden">
         <Skeleton
-          className="w-32 h-32 aspect-square rounded-md items-center justify-center"
+          className={cn(
+            "aspect-square rounded-2xl items-center justify-center",
+            {
+              "w-36 h-36": layout === "horizontal",
+              "w-32 h-32": layout === "vertical",
+            },
+          )}
           variant="rounded"
           startColor="bg-primary-400"
           speed={4}

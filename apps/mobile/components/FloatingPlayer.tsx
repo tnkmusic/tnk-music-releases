@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { usePathname, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import AudioLines from "lucide-react-native/dist/esm/icons/audio-lines.mjs";
 import Cast from "lucide-react-native/dist/esm/icons/cast.mjs";
 import SkipForward from "lucide-react-native/dist/esm/icons/skip-forward.mjs";
@@ -39,9 +39,12 @@ import {
 } from "@/components/ui/toast";
 import { VStack } from "@/components/ui/vstack";
 import { useStar, useUnstar } from "@/hooks/backend/useMediaAnnotation";
-import { useIsPlaying, usePlayingTrack } from "@/hooks/player";
+import {
+  useIsMiniPlayerVisible,
+  useIsPlaying,
+  usePlayingTrack,
+} from "@/hooks/player";
 import { useCapabilities } from "@/hooks/useCapabilities";
-import useImageColors from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useTrackArtwork } from "@/hooks/useTrackArtwork";
 import { skipNext, skipPrevious, togglePlayPause } from "@/services/player";
@@ -49,20 +52,20 @@ import type { PodcastSeries } from "@/services/taddyPodcasts/types";
 import useApp from "@/stores/app";
 import useCast from "@/stores/cast";
 import useJukebox from "@/stores/jukebox";
+import usePlaybackSession from "@/stores/playbackSession";
 import usePodcasts from "@/stores/podcasts";
 import useQueue from "@/stores/queue";
 import useUpnp from "@/stores/upnp";
-import { hidesFloatingPlayer } from "@/utils/floatingPlayerRoutes";
 import { invalidateKeys } from "@/utils/invalidateKeys";
 import { TOAST_DURATION } from "@/utils/toastDuration";
 
 export const FLOATING_PLAYER_HEIGHT = 64;
 // Width of the landscape left tab bar column; the player docks to its bottom.
 export const SIDEBAR_WIDTH = 240;
-// Approximate default react-navigation bottom tab content height (excluding the
+// Default react-navigation bottom tab content height (excluding the
 // safe-area inset). The portrait player sits directly on top of the tab bar, so
 // its bottom must track the real tab bar height instead of a hardcoded value.
-export const TAB_BAR_CONTENT_HEIGHT = 49;
+export const TAB_BAR_CONTENT_HEIGHT = 64;
 
 const SWIPE_THRESHOLD = 80;
 const MAX_TRANSLATE = 140;
@@ -79,16 +82,13 @@ export default function FloatingPlayer() {
   const insets = useSafeAreaInsets();
   const isWideLayout = useApp((s) => s.isWideLayout);
   const router = useRouter();
-  const pathname = usePathname();
   const artwork = useTrackArtwork(playingTrack);
-  const colors = useImageColors(artwork);
   const toast = useToast();
   const doFavorite = useStar();
   const doUnfavorite = useUnstar();
-  const [black, white, emerald500] = Uniwind.getCSSVariable([
-    "--color-black",
+  const [white, purple500] = Uniwind.getCSSVariable([
     "--color-white",
-    "--color-emerald-500",
+    "--color-purple-500",
   ]) as string[];
   const capabilities = useCapabilities();
   const jukeboxActive = useJukebox((s) => s.active);
@@ -129,6 +129,8 @@ export default function FloatingPlayer() {
   const translateY = useSharedValue(0);
   const [hidden, setHidden] = useState(false);
   const prevIdRef = useRef(playingTrack?.id);
+  const isMiniPlayerVisible = useIsMiniPlayerVisible();
+  const dismissMiniPlayer = usePlaybackSession((s) => s.dismissMiniPlayer);
 
   useEffect(() => {
     const id = playingTrack?.id;
@@ -138,6 +140,13 @@ export default function FloatingPlayer() {
       translateY.value = withTiming(0, { duration: 220 });
     }
   }, [playingTrack?.id, translateY]);
+
+  useEffect(() => {
+    if (isMiniPlayerVisible) {
+      setHidden(false);
+      translateY.value = 0;
+    }
+  }, [isMiniPlayerVisible, translateY]);
 
   const handlePress = () => {
     router.navigate("/player");
@@ -354,7 +363,12 @@ export default function FloatingPlayer() {
           HIDE_TRANSLATE,
           { duration: 180 },
           (finished) => {
-            if (finished) scheduleOnRN(setHidden, true);
+            if (finished) {
+              scheduleOnRN(() => {
+                setHidden(true);
+                dismissMiniPlayer(playingTrack?.id);
+              });
+            }
           },
         );
       } else {
@@ -375,16 +389,9 @@ export default function FloatingPlayer() {
     ),
   }));
 
-  if (!playingTrack || hidesFloatingPlayer(pathname)) {
+  if (!playingTrack || !isMiniPlayerVisible || hidden) {
     return null;
   }
-
-  const backgroundColor =
-    (colors?.platform === "ios"
-      ? colors.background
-      : colors?.muted === black
-        ? colors?.darkVibrant
-        : colors?.muted) || black;
 
   if (isWideLayout) {
     return (
@@ -463,7 +470,10 @@ export default function FloatingPlayer() {
                   openOutputSheet();
                 }}
               >
-                <Cast size={20} color={playingRemotely ? emerald500 : white} />
+                <Cast
+                  size={20}
+                  color={playingRemotely ? (purple500 ?? "#8B5CF6") : white}
+                />
               </Pressable>
             ) : (
               <Box className="w-5" />
@@ -510,105 +520,104 @@ export default function FloatingPlayer() {
           dismissStyle,
           {
             bottom:
-              insets.bottom +
+              (insets.bottom > 0 ? insets.bottom : 12) +
               TAB_BAR_CONTENT_HEIGHT +
-              (isOnline ? 0 : OFFLINE_BANNER_HEIGHT),
+              (isOnline ? 0 : OFFLINE_BANNER_HEIGHT) +
+              8,
           },
         ]}
       >
         <Pressable testID="floating-player" onPress={handlePress}>
-          <HStack
-            className="h-16 mx-2 px-4 py-2 rounded-md items-center justify-between overflow-hidden"
+          <Box
+            className="mx-3 rounded-2xl border border-purple-500/35 overflow-hidden"
             style={{
-              backgroundColor: backgroundColor,
+              backgroundColor: "#14131A",
+              shadowColor: "#8B5CF6",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.35,
+              shadowRadius: 10,
+              elevation: 8,
             }}
           >
-            <HStack className="items-center flex-1">
-              <Box style={{ zIndex: 2 }} className="rounded-md">
-                <ImageWithFallback
-                  source={artwork ? { uri: artwork } : undefined}
-                  className="w-12 h-12 rounded-md aspect-square"
-                  alt="Track cover"
-                  contentFit={playingTrack.isRadio ? "contain" : "cover"}
-                  fallback={
-                    <Box className="w-12 h-12 rounded-md bg-primary-600 items-center justify-center">
-                      <AudioLines size={24} color={white} />
-                    </Box>
-                  }
-                />
-              </Box>
-
-              <Animated.View
-                style={[textStyle, { zIndex: 1 }]}
-                className="ml-4 flex-1"
-              >
-                <MovingText animate={isPlaying}>
-                  <Text className="text-white font-bold text-md">
-                    {playingTrack.title || ""}
-                  </Text>
-                </MovingText>
-                <MovingText animate={isPlaying}>
-                  <Text className="text-gray-300">
-                    {playingTrack.artist ||
-                      (!isRadio && !isPodcast
-                        ? t("app.shared.unknownArtist")
-                        : "")}
-                  </Text>
-                </MovingText>
-              </Animated.View>
-            </HStack>
-            <HStack className="items-center pl-4 gap-4" style={{ zIndex: 2 }}>
-              {hasOutputs && (
-                <Pressable
-                  hitSlop={12}
-                  disabled={!isOnline}
-                  style={{ opacity: isOnline ? 1 : 0.6 }}
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    openOutputSheet();
-                  }}
+            <HStack className="h-14 px-3 pt-1.5 pb-0 items-center justify-between">
+              <HStack className="items-center flex-1">
+                <Box
+                  style={{ zIndex: 2 }}
+                  className="rounded-xl overflow-hidden"
                 >
-                  <Cast
-                    size={24}
-                    color={playingRemotely ? emerald500 : white}
+                  <ImageWithFallback
+                    source={artwork ? { uri: artwork } : undefined}
+                    className="w-11 h-11 rounded-xl aspect-square"
+                    alt="Track cover"
+                    contentFit={playingTrack.isRadio ? "contain" : "cover"}
+                    fallback={
+                      <Box className="w-11 h-11 rounded-xl bg-purple-950/60 border border-purple-500/20 items-center justify-center">
+                        <AudioLines size={20} color={white} />
+                      </Box>
+                    }
                   />
-                </Pressable>
-              )}
-              {!playingTrack.isRadio && isPodcast && podcastSeries && (
-                <AnimatedHeart
+                </Box>
+
+                <Animated.View
+                  style={[textStyle, { zIndex: 1 }]}
+                  className="ml-3 flex-1 justify-center"
+                >
+                  <MovingText animate={isPlaying}>
+                    <Text className="text-white font-bold text-sm">
+                      {playingTrack.title || ""}
+                    </Text>
+                  </MovingText>
+                  <MovingText animate={isPlaying}>
+                    <Text className="text-zinc-400 text-xs mt-0.5">
+                      {playingTrack.artist ||
+                        (!isRadio && !isPodcast
+                          ? t("app.shared.unknownArtist")
+                          : "")}
+                    </Text>
+                  </MovingText>
+                </Animated.View>
+              </HStack>
+
+              <HStack
+                className="items-center pl-3 gap-3.5"
+                style={{ zIndex: 2 }}
+              >
+                {!playingTrack.isRadio && isPodcast && podcastSeries && (
+                  <AnimatedHeart
+                    hitSlop={12}
+                    filled={isPodcastSeriesFavorite}
+                    onPress={
+                      isPodcastSeriesFavorite
+                        ? handleRemovePodcastFavoritePress
+                        : handleAddPodcastFavoritePress
+                    }
+                  />
+                )}
+                {!playingTrack.isRadio && !isPodcast && (
+                  <AnimatedHeart
+                    hitSlop={12}
+                    filled={!!playingTrack.starred}
+                    onPress={
+                      playingTrack.starred
+                        ? handleUnfavoritePress
+                        : handleFavoritePress
+                    }
+                  />
+                )}
+                <PlayPauseButton
+                  testID="floating-player-play-pause"
+                  isPlaying={isPlaying}
+                  onPress={handlePlayPausePress}
+                  size={24}
+                  iconSize={24}
+                  color={white}
                   hitSlop={12}
-                  filled={isPodcastSeriesFavorite}
-                  onPress={
-                    isPodcastSeriesFavorite
-                      ? handleRemovePodcastFavoritePress
-                      : handleAddPodcastFavoritePress
-                  }
                 />
-              )}
-              {!playingTrack.isRadio && !isPodcast && (
-                <AnimatedHeart
-                  hitSlop={12}
-                  filled={!!playingTrack.starred}
-                  onPress={
-                    playingTrack.starred
-                      ? handleUnfavoritePress
-                      : handleFavoritePress
-                  }
-                />
-              )}
-              <PlayPauseButton
-                testID="floating-player-play-pause"
-                isPlaying={isPlaying}
-                onPress={handlePlayPausePress}
-                size={24}
-                iconSize={24}
-                color={white}
-                hitSlop={12}
-              />
+              </HStack>
             </HStack>
-            <Box className="absolute inset-0 bg-black/30 -z-10" />
-            <PlaybackProgressBar />
-          </HStack>
+
+            <PlaybackProgressBar position="inset" />
+          </Box>
         </Pressable>
       </Animated.View>
     </GestureDetector>

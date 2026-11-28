@@ -371,7 +371,7 @@ export async function authenticateRemote(
         u: trimmedUsername,
         ...authParams,
         v: process.env.EXPO_PUBLIC_OPENSUBSONIC_API_VERSION,
-        c: process.env.EXPO_PUBLIC_CLIENT_NAME,
+        c: process.env.EXPO_PUBLIC_CLIENT_NAME || "TnK Music",
         f: "json",
       },
     });

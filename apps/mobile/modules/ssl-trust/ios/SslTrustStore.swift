@@ -29,6 +29,13 @@ final class SslTrustStore {
     queue.sync { entries[host.lowercased()] != nil }
   }
 
+  func isTrustedForHost(host: String, fingerprint: String) -> Bool {
+    queue.sync {
+      guard let entry = entries[host.lowercased()] else { return false }
+      return entry.sha256Fingerprint.caseInsensitiveCompare(fingerprint) == .orderedSame
+    }
+  }
+
   func isFingerprintTrusted(_ fingerprint: String) -> Bool {
     queue.sync {
       entries.values.contains {

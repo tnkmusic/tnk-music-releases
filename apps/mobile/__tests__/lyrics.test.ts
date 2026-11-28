@@ -188,4 +188,124 @@ describe("parseLrcToStructuredLyrics", () => {
       { value: "line two" },
     ]);
   });
+
+  it("filters out all LRC metadata headers ([ti:], [ar:], [by:], [al:], [offset:])", () => {
+    const rawLrc = [
+      "[ti:Ala Bolelo]",
+      "[ar:Anirudh Ravichander; Arunraja Kamaraj]",
+      "[al:Jailer 2 (Original Motion Picture Soundtrack)]",
+      "[by:SpotBye]",
+      "[length:04:14]",
+      "[re:MiniLyrics]",
+      "[offset:250]",
+      "",
+      "[00:12.40]Aaah kambala bole",
+      "[00:15.20]Pakkam pala bole",
+      "[00:18.50]Rokkam pala boleyyy.. hey",
+    ].join("\n");
+
+    const result = parseLrcToStructuredLyrics({ syncedLyrics: rawLrc });
+    expect(result?.synced).toBe(true);
+    expect(result?.offset).toBe(250);
+    expect(result?.line.length).toBe(3);
+    expect(result?.line.map((l) => l.value)).toEqual([
+      "Aaah kambala bole",
+      "Pakkam pala bole",
+      "Rokkam pala boleyyy.. hey",
+    ]);
+    // Ensure no metadata tag leaked into lines
+    expect(
+      result?.line.some(
+        (l) =>
+          l.value.includes("Ala Bolelo") ||
+          l.value.includes("SpotBye") ||
+          l.value.includes("Anirudh"),
+      ),
+    ).toBe(false);
+  });
+
+  it("accurately parses both 2-digit and 3-digit millisecond timestamps", () => {
+    const rawLrc = [
+      "[00:12.40]Centiseconds line",
+      "[01:23.500]Milliseconds line",
+      "[00:05.8]Single digit tenths line",
+    ].join("\n");
+
+    const result = parseLrcToStructuredLyrics({ syncedLyrics: rawLrc });
+    expect(result?.synced).toBe(true);
+    // Sorts chronologically: 00:05.8 (5800ms), 00:12.40 (12400ms), 01:23.500 (83500ms)
+    expect(result?.line).toEqual([
+      { value: "Single digit tenths line", start: 5800 },
+      { value: "Centiseconds line", start: 12400 },
+      { value: "Milliseconds line", start: 83500 },
+    ]);
+  });
+
+  it("expands multiple timestamps on a single line into separate chronological entries", () => {
+    const rawLrc = [
+      "[00:10.00][00:30.00]Chorus line",
+      "[00:20.00]Verse line",
+    ].join("\n");
+
+    const result = parseLrcToStructuredLyrics({ syncedLyrics: rawLrc });
+    expect(result?.synced).toBe(true);
+    expect(result?.line).toEqual([
+      { value: "Chorus line", start: 10000 },
+      { value: "Verse line", start: 20000 },
+      { value: "Chorus line", start: 30000 },
+    ]);
+  });
+
+  it("handles seeking forward and backward correctly with offset", () => {
+    const rawLrc = [
+      "[offset:100]",
+      "[00:10.00]Line 1",
+      "[00:20.00]Line 2",
+      "[00:30.00]Line 3",
+      "[00:40.00]Line 4",
+    ].join("\n");
+
+    const result = parseLrcToStructuredLyrics({ syncedLyrics: rawLrc });
+    expect(result?.synced).toBe(true);
+    const lines = result?.line ?? [];
+    const offsetMs = result?.offset ?? 0;
+
+    // Helper simulating player progress calculation:
+    const getActiveIndex = (currentTimeSec: number) => {
+      const posMs = currentTimeSec * 1000 + offsetMs;
+      return findCurrentLineIndex(lines, posMs);
+    };
+
+    // Before line 1
+    expect(getActiveIndex(5)).toBe(-1);
+    // At line 1 (10s)
+    expect(getActiveIndex(10)).toBe(0);
+    // Seek forward to 25s (between line 2 and 3) -> should be Line 2 (index 1)
+    expect(getActiveIndex(25)).toBe(1);
+    // Seek forward to 35s -> Line 3 (index 2)
+    expect(getActiveIndex(35)).toBe(2);
+    // Seek backward to 15s -> Line 1 (index 0)
+    expect(getActiveIndex(15)).toBe(0);
+    // Seek backward before start -> -1
+    expect(getActiveIndex(2)).toBe(-1);
+  });
+
+  it("preserves plain unsynced lyrics without inventing timestamps and strips metadata", () => {
+    const plainText = [
+      "[ti:Ala Bolelo]",
+      "[ar:Anirudh]",
+      "First line of lyrics",
+      "Second line of lyrics",
+      "Third line of lyrics",
+    ].join("\n");
+
+    const result = parseLrcToStructuredLyrics({ plainLyrics: plainText });
+    expect(result?.synced).toBe(false);
+    expect(result?.line).toEqual([
+      { value: "First line of lyrics" },
+      { value: "Second line of lyrics" },
+      { value: "Third line of lyrics" },
+    ]);
+    expect(result?.line.every((l) => l.start === undefined)).toBe(true);
+  });
 });

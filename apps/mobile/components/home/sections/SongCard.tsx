@@ -1,10 +1,9 @@
 import AudioLines from "lucide-react-native/dist/esm/icons/audio-lines.mjs";
-import { memo } from "react";
-import { Uniwind } from "uniwind";
+import { memo, useCallback } from "react";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import ImageWithFallback from "@/components/ImageWithFallback";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
-import { Image } from "@/components/ui/image";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useIsTrackAvailableOffline } from "@/hooks/offline";
@@ -21,35 +20,39 @@ interface SongCardProps {
 }
 
 function SongCard({ track, trackList, index }: SongCardProps) {
-  const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
   const isTrackDownloaded = useIsTrackAvailableOffline(track.id);
   const isOnline = useIsOnline();
   const isUnavailableOffline = !isOnline && !isTrackDownloaded;
-  const handlePress = () => {
+  const handlePress = useCallback(() => {
     playTracks(trackList.map(childToTrack), index);
-  };
+  }, [trackList, index]);
   return (
     <FadeOutScaleDown
       onPress={handlePress}
       disabled={isUnavailableOffline}
-      className="mr-6"
+      className="mr-3.5"
     >
-      <VStack className="w-32 gap-y-2">
-        {track.coverArt ? (
-          <Image
-            source={{ uri: artworkUrl(track.coverArt) }}
-            className="w-32 h-32 rounded-md aspect-square"
+      <VStack className="w-36 gap-y-1.5">
+        <Box className="relative w-36 h-36 rounded-2xl aspect-square overflow-hidden">
+          <ImageWithFallback
+            source={
+              track.coverArt
+                ? { uri: artworkUrl(track.coverArt, 360) }
+                : undefined
+            }
+            className="w-full h-full"
             alt="Track cover"
+            fallback={
+              <Box className="w-full h-full bg-purple-950/60 border border-purple-500/20 items-center justify-center">
+                <AudioLines size={36} color="#A78BFA" />
+              </Box>
+            }
           />
-        ) : (
-          <Box className="w-32 h-32 aspect-square rounded-md bg-primary-600 items-center justify-center">
-            <AudioLines size={48} color={white} />
-          </Box>
-        )}
-        <Heading size="sm" className="text-white" numberOfLines={1}>
+        </Box>
+        <Heading size="sm" className="text-white font-bold" numberOfLines={1}>
           {track.title}
         </Heading>
-        <Text numberOfLines={1} className="text-md text-primary-100">
+        <Text numberOfLines={1} className="text-xs text-zinc-400 mt-0.5">
           {track.artist}
         </Text>
       </VStack>
