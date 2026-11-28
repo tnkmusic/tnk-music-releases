@@ -1,14 +1,12 @@
 name: Bug Report
-description: File a bug report.
+description: File a bug report for TnK Music.
 title: "[Bug]: "
 labels: ["bug", "triage"]
-assignees:
-  - Joel-Mercier
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to fill out this bug report! Before submitting, please make sure you're running the latest version of Wavio when you encounter the bug and that no similar issue has already been reported. Double check versions if you use the Play Store version it's usually behind the latest release.
+        Thanks for taking the time to fill out this bug report! Before submitting, please make sure you're running the latest version of TnK Music and that no similar issue has already been reported.
   - type: textarea
     id: what-happened
     attributes:
@@ -21,7 +19,7 @@ body:
     id: app-version
     attributes:
       label: App version
-      description: What version of Wavio are you running?
+      description: What version of TnK Music are you running?
       placeholder: Enter app version number (check main menu, version number is at the bottom)
     validations:
       required: true

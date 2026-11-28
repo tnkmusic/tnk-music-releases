@@ -1,14 +1,12 @@
 name: Feature Request
-description: Suggest an idea or improvement for Wavio.
+description: Suggest an idea or improvement for TnK Music.
 title: "[Feature]: "
 labels: ["enhancement", "triage"]
-assignees:
-  - Joel-Mercier
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to suggest a feature! Before submitting, please make sure you're running the latest version of Wavio and that a similar request doesn't already exist.
+        Thanks for taking the time to suggest a feature! Before submitting, please make sure you're running the latest version of TnK Music and that a similar request doesn't already exist.
   - type: textarea
     id: what-request
     attributes:

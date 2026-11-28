@@ -1,9 +1,7 @@
 name: Question
-description: Ask a question about Wavio.
+description: Ask a question about TnK Music.
 title: "[Question]: "
 labels: ["question", "triage"]
-assignees:
-  - Joel-Mercier
 body:
   - type: markdown
     attributes:

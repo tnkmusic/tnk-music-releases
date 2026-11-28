@@ -1,5 +1,10 @@
 {
   "name": "wavio",
+  "description": "TnK Music — Your personal music streaming experience.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tnkmusic/tnk-music-releases.git"
+  },
   "main": "index.js",
   "version": "1.4.0",
   "license": "MIT",
